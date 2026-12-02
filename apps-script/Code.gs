@@ -56,7 +56,13 @@ function kaiJsonResponse(value) {
 }
 
 function kaiSetting(name) {
-  const value = PropertiesService.getScriptProperties().getProperty(name);
+  const properties = PropertiesService.getScriptProperties();
+  let value = properties.getProperty(name);
+  if (!value && name === "QR_SECRET") {
+    value = Utilities.getUuid().replace(/-/g, "") +
+      Utilities.getUuid().replace(/-/g, "");
+    properties.setProperty(name, value);
+  }
   if (!value) {
     throw kaiApiError("Konfigurasi server belum lengkap: " + name + ".");
   }
