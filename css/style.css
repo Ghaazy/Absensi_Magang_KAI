@@ -387,12 +387,7 @@ button {
     position: fixed;
     inset: 0;
     z-index: -1;
-    background:
-        linear-gradient(
-            rgba(242, 245, 248, 0.56),
-            rgba(242, 245, 248, 0.56)
-        ),
-        url("../assets/kai.jpg") center / cover no-repeat;
+    background: url("../assets/kai.jpg") center / cover no-repeat;
 }
 
 
@@ -482,7 +477,7 @@ button {
 .history-card,
 .admin-card {
 
-    background: rgba(255, 255, 255, 0.9);
+    background: #ffffff;
 
     border-radius: 14px;
 
@@ -493,8 +488,6 @@ button {
     box-shadow:
         0 4px 15px
         rgba(0, 0, 0, 0.06);
-
-    backdrop-filter: blur(8px);
 
 }
 
@@ -515,13 +508,11 @@ button {
 .admin-user-management,
 .password-change-card {
 
-    background: rgba(255, 255, 255, 0.9);
+    background: #ffffff;
     border-radius: 12px;
     padding: 18px;
     margin: 20px 0;
     border: 1px solid #e4eaf0;
-    backdrop-filter: blur(8px);
-
 }
 
 .admin-navigation {
@@ -533,8 +524,7 @@ button {
     gap: 10px;
     padding: 12px 0;
     margin: 4px 0 16px;
-    background: rgba(255, 255, 255, 0.86);
-    backdrop-filter: blur(8px);
+    background: #ffffff;
 }
 
 .admin-navigation a {
@@ -816,11 +806,9 @@ button {
 
 .admin-qr-card {
 
-    background: rgba(248, 249, 250, 0.9);
+    background: #f8f9fa;
 
     border-radius: 12px;
-
-    backdrop-filter: blur(8px);
 
     padding: 18px;
 
