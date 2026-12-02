@@ -5,7 +5,7 @@
 // perubahan file (css/js/html) supaya cache lama
 // dibersihkan dan pengguna dapat versi terbaru.
 
-const CACHE_VERSION = "kai-absensi-v9";
+const CACHE_VERSION = "kai-absensi-v10";
 
 // Semua path relatif terhadap lokasi service-worker.js
 // (penting untuk GitHub Pages yang biasanya berada di
@@ -22,6 +22,7 @@ const APP_SHELL = [
     "./js/app.js",
     "./assets/qrcode.min.js",
     "./assets/html5-qrcode.min.js",
+    "./assets/kai.jpg",
     "./assets/kai-logo.jpeg",
     "./manifest.json",
     "./assets/icons/icon-192.png",
