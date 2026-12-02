@@ -5,9 +5,30 @@ Perubahan ini menggantikan API Apps Script dan Google Sheets. Frontend memanggil
 ## 1. Siapkan Supabase
 
 1. Buat project baru di [Supabase](https://supabase.com/).
-2. Buka **SQL Editor**, lalu jalankan isi `supabase/migrations/20261203000000_initial_schema.sql`.
+2. Buka **SQL Editor**, lalu jalankan isi `supabase/migrations/20261203000000_initial_schema.sql`. Untuk menambahkan fitur izin, jalankan juga `supabase/migrations/20261203010000_leave_requests.sql` setelahnya.
 3. Simpan **Project URL** dan **service_role key** dari **Project Settings → API**. Jangan masukkan service-role key ke kode frontend, commit, atau chat.
 4. Migrasikan data akun dan absensi setelah tabel dibuat. Panduan format data ada di bagian **Migrasi data** di bawah.
+
+Jika pendaftaran menampilkan `permission denied for table users`, buka **SQL Editor** di project Supabase dan jalankan:
+
+```sql
+grant usage on schema public to service_role;
+grant select, insert, update, delete
+  on table public.users, public.attendance
+  to service_role;
+grant usage, select on all sequences in schema public to service_role;
+```
+
+Kemudian, di Vercel **Settings → Environment Variables**, pastikan `SUPABASE_SERVICE_ROLE_KEY` berisi **secret/service_role key** dari project Supabase yang sama (bukan publishable key). Setelah menyimpan perubahannya, lakukan redeploy. Key itu hanya disimpan di Vercel, jangan dikirim lewat chat.
+
+Jika absen menampilkan error bahwa kolom `jam_masuk` atau `jam_pulang` bertipe `time` tetapi ekspresi bertipe `text`, buka **SQL Editor** di Supabase, jalankan kembali seluruh isi `supabase/migrations/20261203000000_initial_schema.sql` versi terbaru, lalu coba absen lagi. Ini memperbarui fungsi database agar menulis nilai waktu dengan tipe yang benar. Fungsi absensi berada di database; redeploy Vercel saja tidak memperbaruinya.
+
+### Pengajuan izin
+
+- Jalankan `supabase/migrations/20261203010000_leave_requests.sql` di Supabase SQL Editor untuk membuat tabel pengajuan, bucket privat bukti izin (maksimal 3 MB; JPG/PNG/WEBP/PDF), dan fungsi persetujuan.
+- User dapat mengajukan izin sakit/keperluan untuk satu hari mulai hari ini, dengan alasan dan bukti opsional. Pengajuan aktif hanya satu per user per tanggal.
+- Admin meninjau pengajuan dari bagian **Pengajuan Izin** di dashboard. Persetujuan otomatis mencatat status `Sakit` atau `Izin` pada riwayat absensi. Jika user sudah absen masuk pada tanggal itu, persetujuan ditolak agar rekaman hadir tidak tertimpa.
+- Setelah SQL dijalankan dan kode terbaru di-deploy ke Vercel, refresh aplikasi. Bukti disimpan di bucket privat dan hanya dapat dibuka oleh pemilik pengajuan atau admin melalui tautan sementara.
 
 ## 2. Hubungkan repository dengan Vercel
 
@@ -31,34 +52,21 @@ Perubahan ini menggantikan API Apps Script dan Google Sheets. Frontend memanggil
 
 ## 3. Migrasi data dari Google Sheets
 
-Lakukan backup spreadsheet terlebih dahulu. Migrasi data tidak dilakukan otomatis oleh deployment.
-
-### Tabel `users`
-
-Siapkan CSV dengan kolom berikut, menggunakan nama kolom database:
-
-`nim,nama,email,divisi,password_hash,tanggal_daftar,role,must_change_password,session_version`
-
-- Salin nilai NIM, nama, email, divisi, tanggal daftar, role, dan status ganti password dari sheet pengguna.
-- Isi `password_hash` dengan nilai dari kolom **Password Hash** (kolom ini mungkin tersembunyi di Google Sheets). Hash lama `sha256$...` tetap dapat dipakai untuk login pertama dan akan diperkuat otomatis setelah login.
-- Format `tanggal_daftar` sebagai ISO 8601 dengan zona waktu, misalnya `2025-01-30T10:15:00+07:00`; jika tidak tersedia, isi waktu saat ini.
-- Jangan ekspor/unggah kolom sandi yang berisi teks biasa. Jika sebuah akun hanya memiliki sandi biasa tanpa hash, reset sandinya sesudah migrasi.
-- Isi kolom yang kosong: `email`/`divisi` dengan teks kosong, `role` dengan `user`, `must_change_password` dengan `false`, dan `session_version` dengan `0`.
-- Jangan impor akun admin lama sebagai user. Login admin baru menggunakan `ADMIN_NIM` dan `ADMIN_PASSWORD` di Vercel.
+Lakukan backup spreadsheet terlebih dahulu. Migrasi data tidak dilakukan otomatis oleh deployment. Jika ingin memulai dengan akun baru, **lewati impor tabel `users`**. Pengguna akan membuat akun baru melalui formulir **Daftar** setelah aplikasi Vercel aktif. Login admin menggunakan `ADMIN_NIM` dan `ADMIN_PASSWORD` yang diatur di Vercel.
 
 ### Tabel `attendance`
 
-Siapkan CSV dengan kolom:
+Template header tersedia di `supabase/import-templates/attendance.csv`. Isi salinan template itu dengan data dari sheet absensi. Kolomnya:
 
 `nim,nama,tanggal,jam_masuk,jam_pulang,qr_masuk_slot,qr_pulang_slot,status`
 
-Tanggal harus berformat `YYYY-MM-DD`; jam memakai `HH:MM:SS`. Isi kolom QR slot yang kosong sebagai nilai kosong/NULL. Impor riwayat absensi terlebih dahulu, lalu akun, atau pastikan nilai NIM akun konsisten. Riwayat tetap tersimpan walau akun user dihapus.
+Tanggal harus berformat `YYYY-MM-DD`; jam memakai `HH:MM:SS`. Isi kolom QR slot yang kosong sebagai nilai kosong/NULL. Riwayat lama dapat diimpor tanpa mengimpor akun lama. Jika NIM riwayat cocok dengan akun baru, riwayat itu akan tampil untuk akun tersebut; riwayat tetap tersimpan walau akun user dihapus.
 
-Di Supabase, buka **Table Editor**, pilih tabel yang sesuai, lalu gunakan **Import data from CSV**. Pastikan mapping kolom benar dan jumlah baris setelah impor sesuai dengan spreadsheet.
+Jika ingin memulai tanpa data absensi lama, lewati impor ini juga. Jika ingin menyimpan riwayat lama, isi dan impor CSV absensi saja. Di Supabase, buka **Table Editor**, pilih tabel `attendance`, lalu gunakan **Import data from CSV**. Pastikan mapping kolom benar dan jumlah baris setelah impor sesuai dengan spreadsheet.
 
 ## 4. Cutover
 
 - Setelah pengujian berhasil, pastikan domain Vercel digunakan oleh pengguna dan uji aplikasi di browser/perangkat seluler.
-- Semua pengguna perlu login ulang karena token sesi Apps Script tidak dapat digunakan oleh backend baru.
+- Pengguna lama tidak dipindahkan otomatis. Minta mereka membuat akun baru melalui formulir pendaftaran. Semua sesi Apps Script lama perlu login ulang.
 - Simpan spreadsheet sebagai backup sampai data dan fungsi aplikasi tervalidasi. Jangan hapus deployment Apps Script sampai cutover selesai.
 - Perubahan kode selanjutnya cukup di-push ke branch yang terhubung di Vercel; deployment otomatis mengikuti pengaturan Git Vercel.

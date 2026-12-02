@@ -35,6 +35,12 @@ create index if not exists attendance_nim_date_idx
 alter table public.users enable row level security;
 alter table public.attendance enable row level security;
 
+grant usage on schema public to service_role;
+grant select, insert, update, delete
+  on table public.users, public.attendance
+  to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 create or replace function public.mark_attendance(
   p_nim text,
   p_nama text,
@@ -48,10 +54,7 @@ set search_path = public
 as $$
 declare
   current_day date := timezone('Asia/Jakarta', now())::date;
-  current_time_text text := to_char(
-    timezone('Asia/Jakarta', now()),
-    'HH24:MI:SS'
-  );
+  current_wib_time time := timezone('Asia/Jakarta', now())::time;
   attendance_row public.attendance%rowtype;
   attendance_exists boolean;
 begin
@@ -76,7 +79,7 @@ begin
     if attendance_exists then
       update public.attendance
          set nama = p_nama,
-             jam_masuk = current_time_text,
+             jam_masuk = current_wib_time,
              qr_masuk_slot = p_qr_slot,
              status = 'Hadir'
        where id = attendance_row.id;
@@ -85,7 +88,7 @@ begin
         nim, nama, tanggal, jam_masuk, qr_masuk_slot, status
       )
       values (
-        p_nim, p_nama, current_day, current_time_text, p_qr_slot, 'Hadir'
+        p_nim, p_nama, current_day, current_wib_time, p_qr_slot, 'Hadir'
       );
     end if;
 
@@ -100,7 +103,7 @@ begin
   end if;
 
   update public.attendance
-     set jam_pulang = current_time_text,
+     set jam_pulang = current_wib_time,
          qr_pulang_slot = p_qr_slot,
          status = 'Hadir'
    where id = attendance_row.id;

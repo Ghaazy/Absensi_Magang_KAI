@@ -592,6 +592,45 @@ const Dashboard = {
 
             </div>
 
+            <section class="history-card leave-request-card">
+                <h3>Pengajuan Izin</h3>
+                <p class="leave-request-help">
+                    Ajukan izin sakit atau keperluan untuk satu hari. Pengajuan akan diperiksa admin.
+                </p>
+                <form id="leaveRequestForm">
+                    <div class="form-group">
+                        <label for="leaveType">Jenis izin</label>
+                        <select id="leaveType" name="type" required>
+                            <option value="sakit">Sakit</option>
+                            <option value="keperluan">Ada keperluan</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="leaveDate">Tanggal izin</label>
+                        <input id="leaveDate" name="date" type="date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="leaveReason">Alasan</label>
+                        <textarea id="leaveReason" name="reason" minlength="5"
+                            maxlength="1000" rows="3" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="leaveEvidence">Bukti (opsional: JPG, PNG, WEBP, PDF; maksimal 3 MB)</label>
+                        <input id="leaveEvidence" name="evidence" type="file"
+                            accept="image/jpeg,image/png,image/webp,application/pdf">
+                    </div>
+                    <button class="btn-primary" type="submit">Kirim Pengajuan</button>
+                </form>
+                <p id="leaveRequestMessage" class="message" role="status"></p>
+                <div class="section-header">
+                    <h4>Pengajuan Saya</h4>
+                    <button id="btnRefreshLeaveRequests" class="btn-secondary" type="button">
+                        Refresh
+                    </button>
+                </div>
+                <div id="myLeaveRequests">Memuat pengajuan izin...</div>
+            </section>
+
 
             <!-- ==============================
                  RIWAYAT
@@ -694,6 +733,42 @@ const Dashboard = {
                 }
             );
 
+        }
+
+        const leaveDate = document.getElementById("leaveDate");
+        if (leaveDate) {
+            leaveDate.min = new Date(Date.now() + QR_WIB_OFFSET)
+                .toISOString()
+                .slice(0, 10);
+        }
+
+        const leaveForm = document.getElementById("leaveRequestForm");
+        if (leaveForm) {
+            leaveForm.addEventListener("submit", (event) => {
+                event.preventDefault();
+                this.submitLeaveRequest(leaveForm);
+            });
+        }
+
+        const leaveRefresh = document.getElementById("btnRefreshLeaveRequests");
+        if (leaveRefresh) {
+            leaveRefresh.addEventListener(
+                "click",
+                () => this.loadMyLeaveRequests()
+            );
+        }
+
+        const myLeaveRequests = document.getElementById("myLeaveRequests");
+        if (myLeaveRequests) {
+            myLeaveRequests.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-leave-evidence]");
+                if (button) {
+                    this.openLeaveEvidence(
+                        Number(button.dataset.leaveEvidence),
+                        button
+                    );
+                }
+            });
         }
 
 const btnBukaKamera =
@@ -801,6 +876,7 @@ if (btnBukaKamera) {
         // =====================================
 
         await this.loadHistory(user);
+        await this.loadMyLeaveRequests();
 
 
     },
@@ -1249,6 +1325,173 @@ if (btnBukaKamera) {
 
     },
 
+    getLeaveStatusLabel: function (status) {
+        return {
+            pending: "Menunggu persetujuan",
+            approved: "Disetujui",
+            rejected: "Ditolak"
+        }[status] || status || "-";
+    },
+
+    submitLeaveRequest: async function (form) {
+        const message = document.getElementById("leaveRequestMessage");
+        const submitButton = form.querySelector('button[type="submit"]');
+        const evidenceFile =
+            document.getElementById("leaveEvidence").files[0] || null;
+
+        if (evidenceFile && evidenceFile.size > 3 * 1024 * 1024) {
+            message.textContent = "Ukuran bukti maksimal 3 MB.";
+            message.classList.add("error");
+            return;
+        }
+
+        message.textContent = "Mengirim pengajuan izin...";
+        message.classList.remove("error", "success");
+        submitButton.disabled = true;
+
+        try {
+            let evidence = null;
+            if (evidenceFile) {
+                const data = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(reader.result);
+                    reader.onerror = () => reject(
+                        new Error("File bukti tidak dapat dibaca.")
+                    );
+                    reader.readAsDataURL(evidenceFile);
+                });
+                evidence = {
+                    data: data,
+                    mimeType: evidenceFile.type
+                };
+            }
+
+            const result = await apiRequest("submit_leave", {
+                type: document.getElementById("leaveType").value,
+                date: document.getElementById("leaveDate").value,
+                reason: document.getElementById("leaveReason").value.trim(),
+                evidence: evidence
+            });
+            if (!result || !result.status) {
+                throw new Error(
+                    result && result.message
+                        ? result.message
+                        : "Pengajuan izin gagal dikirim."
+                );
+            }
+
+            form.reset();
+            document.getElementById("leaveDate").min =
+                new Date(Date.now() + QR_WIB_OFFSET)
+                    .toISOString()
+                    .slice(0, 10);
+            message.textContent = result.message;
+            message.classList.add("success");
+            await this.loadMyLeaveRequests();
+        } catch (error) {
+            message.textContent = error.message || "Pengajuan izin gagal dikirim.";
+            message.classList.add("error");
+        } finally {
+            submitButton.disabled = false;
+        }
+    },
+
+    loadMyLeaveRequests: async function () {
+        const container = document.getElementById("myLeaveRequests");
+        if (!container) return;
+
+        container.textContent = "Memuat pengajuan izin...";
+        try {
+            const result = await apiRequest("my_leave_requests");
+            if (!result || !result.status) {
+                throw new Error(
+                    result && result.message
+                        ? result.message
+                        : "Pengajuan izin gagal dimuat."
+                );
+            }
+            const requests = result.requests || [];
+            if (!requests.length) {
+                container.innerHTML =
+                    '<p class="empty">Belum ada pengajuan izin.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>Jenis</th>
+                                <th>Alasan</th>
+                                <th>Status</th>
+                                <th>Catatan Admin</th>
+                                <th>Bukti</th>
+                            </tr>
+                        </thead>
+                        <tbody>${requests.map((request) => `
+                            <tr>
+                                <td>${this.escape(request.date)}</td>
+                                <td>${request.type === "sakit" ? "Sakit" : "Keperluan"}</td>
+                                <td>${this.escape(request.reason)}</td>
+                                <td>${this.escape(this.getLeaveStatusLabel(request.status))}</td>
+                                <td>${this.escape(request.adminNote || "-")}</td>
+                                <td>${request.hasEvidence
+                                    ? `<button class="btn-secondary" type="button"
+                                        data-leave-evidence="${Number(request.id)}">Lihat</button>`
+                                    : "-"}</td>
+                            </tr>
+                        `).join("")}</tbody>
+                    </table>
+                </div>
+            `;
+        } catch (error) {
+            container.innerHTML = `
+                <p class="error">${this.escape(
+                    error.message || "Pengajuan izin gagal dimuat."
+                )}</p>
+            `;
+        }
+    },
+
+    openLeaveEvidence: async function (id, button) {
+        const message = document.getElementById(
+            Auth.getUser() && Auth.getUser().role === "admin"
+                ? "adminLeaveMessage"
+                : "leaveRequestMessage"
+        );
+        const evidenceWindow = window.open("about:blank", "_blank");
+        if (!evidenceWindow) {
+            if (message) {
+                message.textContent = "Izinkan pop-up untuk membuka bukti.";
+                message.classList.add("error");
+            }
+            return;
+        }
+
+        button.disabled = true;
+        try {
+            const result = await apiRequest("leave_evidence_url", { id: id });
+            if (!result || !result.status || !result.url) {
+                throw new Error(
+                    result && result.message
+                        ? result.message
+                        : "Bukti izin tidak dapat dibuka."
+                );
+            }
+            evidenceWindow.location = result.url;
+        } catch (error) {
+            evidenceWindow.close();
+            if (message) {
+                message.textContent = error.message || "Bukti izin tidak dapat dibuka.";
+                message.classList.add("error");
+            }
+        } finally {
+            button.disabled = false;
+        }
+    },
+
 
     // =========================================
     // DASHBOARD ADMIN
@@ -1317,6 +1560,7 @@ if (btnBukaKamera) {
 
                 <nav class="admin-navigation" aria-label="Navigasi dashboard admin">
                     <a class="btn-primary" href="#adminUserManagement">Kelola Akun User</a>
+                    <a class="btn-secondary" href="#adminLeaveManagement">Pengajuan Izin</a>
                     <a class="btn-secondary" href="#adminAttendance">Data Absensi</a>
                 </nav>
 
@@ -1332,6 +1576,20 @@ if (btnBukaKamera) {
                     </div>
                     <div id="adminResetResult" class="message" role="status"></div>
                     <div id="adminUsers">Memuat akun user...</div>
+                </section>
+
+                <section id="adminLeaveManagement" class="admin-user-management">
+                    <div class="section-header">
+                        <div>
+                            <h3>Pengajuan Izin</h3>
+                            <p>Tinjau izin sakit atau keperluan yang diajukan user.</p>
+                        </div>
+                        <button id="btnAdminLeaveRefresh" class="btn-secondary" type="button">
+                            Muat Ulang
+                        </button>
+                    </div>
+                    <div id="adminLeaveMessage" class="message" role="status"></div>
+                    <div id="adminLeaveRequests">Memuat pengajuan izin...</div>
                 </section>
 
 
@@ -1517,6 +1775,78 @@ if (btnBukaKamera) {
             );
         }
 
+        const leaveRefresh =
+            document.getElementById("btnAdminLeaveRefresh");
+        if (leaveRefresh) {
+            leaveRefresh.addEventListener(
+                "click",
+                () => this.loadAdminLeaveRequests()
+            );
+        }
+
+        const adminLeaveRequests =
+            document.getElementById("adminLeaveRequests");
+        if (adminLeaveRequests) {
+            adminLeaveRequests.addEventListener("click", async (event) => {
+                const button = event.target.closest(
+                    "[data-review-leave], [data-admin-leave-evidence]"
+                );
+                if (!button || button.disabled) return;
+
+                if (button.hasAttribute("data-admin-leave-evidence")) {
+                    await this.openLeaveEvidence(
+                        Number(button.dataset.adminLeaveEvidence),
+                        button
+                    );
+                    return;
+                }
+
+                const decision = button.dataset.leaveDecision;
+                const requestId = Number(button.dataset.reviewLeave);
+                const approved = decision === "approved";
+                if (!window.confirm(
+                    approved
+                        ? "Setujui pengajuan izin ini?"
+                        : "Tolak pengajuan izin ini?"
+                )) {
+                    return;
+                }
+                const adminNote = window.prompt(
+                    "Catatan untuk user (opsional):",
+                    ""
+                );
+                if (adminNote === null) return;
+
+                const message = document.getElementById("adminLeaveMessage");
+                button.disabled = true;
+                message.classList.remove("error", "success");
+                message.textContent = "Memproses pengajuan izin...";
+                try {
+                    const result = await apiRequest("review_leave_request", {
+                        id: requestId,
+                        decision: decision,
+                        adminNote: adminNote.trim()
+                    });
+                    if (!result || !result.status) {
+                        throw new Error(
+                            result && result.message
+                                ? result.message
+                                : "Pengajuan izin gagal diproses."
+                        );
+                    }
+                    message.textContent = result.message;
+                    message.classList.add("success");
+                    await this.loadAdminLeaveRequests();
+                    await this.loadAdminHistory(admin);
+                } catch (error) {
+                    message.textContent =
+                        error.message || "Pengajuan izin gagal diproses.";
+                    message.classList.add("error");
+                    button.disabled = false;
+                }
+            });
+        }
+
         const adminUsers =
             document.getElementById("adminUsers");
 
@@ -1682,9 +2012,89 @@ if (btnBukaKamera) {
         );
 
         await this.loadAdminUsers();
+        await this.loadAdminLeaveRequests();
 
     },
 
+
+    loadAdminLeaveRequests: async function () {
+        const container =
+            document.getElementById("adminLeaveRequests");
+        if (!container) return;
+
+        container.textContent = "Memuat pengajuan izin...";
+        try {
+            const result = await apiRequest("list_leave_requests");
+            if (!result || !result.status) {
+                throw new Error(
+                    result && result.message
+                        ? result.message
+                        : "Pengajuan izin gagal dimuat."
+                );
+            }
+            const requests = result.requests || [];
+            if (!requests.length) {
+                container.innerHTML =
+                    '<p class="empty">Belum ada pengajuan izin.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>NIM</th>
+                                <th>Nama</th>
+                                <th>Tanggal</th>
+                                <th>Jenis</th>
+                                <th>Alasan</th>
+                                <th>Status</th>
+                                <th>Catatan</th>
+                                <th>Bukti</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>${requests.map((request) => {
+                            const id = Number(request.id);
+                            const isPending = request.status === "pending";
+                            return `
+                                <tr>
+                                    <td>${this.escape(request.nim)}</td>
+                                    <td>${this.escape(request.nama)}</td>
+                                    <td>${this.escape(request.date)}</td>
+                                    <td>${request.type === "sakit" ? "Sakit" : "Keperluan"}</td>
+                                    <td>${this.escape(request.reason)}</td>
+                                    <td>${this.escape(this.getLeaveStatusLabel(request.status))}</td>
+                                    <td>${this.escape(request.adminNote || "-")}</td>
+                                    <td>${request.hasEvidence
+                                        ? `<button class="btn-secondary" type="button"
+                                            data-admin-leave-evidence="${id}">Lihat</button>`
+                                        : "-"}</td>
+                                    <td>${isPending
+                                        ? `<div class="admin-user-actions">
+                                            <button class="btn-primary" type="button"
+                                                data-review-leave="${id}"
+                                                data-leave-decision="approved">Setujui</button>
+                                            <button class="btn-danger" type="button"
+                                                data-review-leave="${id}"
+                                                data-leave-decision="rejected">Tolak</button>
+                                        </div>`
+                                        : "-"}</td>
+                                </tr>
+                            `;
+                        }).join("")}</tbody>
+                    </table>
+                </div>
+            `;
+        } catch (error) {
+            container.innerHTML = `
+                <p class="error">${this.escape(
+                    error.message || "Pengajuan izin gagal dimuat."
+                )}</p>
+            `;
+        }
+    },
 
     loadAdminUsers: async function () {
 

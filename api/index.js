@@ -12,6 +12,8 @@ const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const QR_SLOT_MS = 12 * 60 * 60 * 1000;
 const PAGE_SIZE = 1000;
+const MAX_LEAVE_EVIDENCE_BYTES = 3 * 1024 * 1024;
+const LEAVE_EVIDENCE_BUCKET = "leave-evidence";
 const USER_COLUMNS = [
     "nim",
     "nama",
@@ -139,6 +141,40 @@ async function deleteRows(table, query) {
         method: "DELETE",
         headers: { Prefer: "return=representation" }
     }, query);
+}
+
+async function storageRequest(path, options = {}) {
+    const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+    const baseUrl = requiredEnv("SUPABASE_URL").replace(/\/+$/, "");
+    const response = await fetch(
+        baseUrl + "/storage/v1/" + path,
+        {
+            ...options,
+            headers: {
+                apikey: key,
+                Authorization: "Bearer " + key,
+                ...(options.headers || {})
+            }
+        }
+    );
+    const text = await response.text();
+    let result = null;
+    if (text) {
+        try {
+            result = JSON.parse(text);
+        } catch {
+            result = { message: text };
+        }
+    }
+    if (!response.ok) {
+        throw apiError(
+            result && (result.message || result.error)
+                ? result.message || result.error
+                : "Penyimpanan bukti izin gagal.",
+            response.status >= 500 ? 502 : 400
+        );
+    }
+    return result;
 }
 
 function sha256Hex(value) {
@@ -569,6 +605,244 @@ async function markAttendance(body, action) {
     return result;
 }
 
+function getWibToday() {
+    return new Date(Date.now() + WIB_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function getEvidenceUpload(evidence) {
+    if (evidence == null) {
+        return null;
+    }
+    if (
+        typeof evidence !== "object" ||
+        typeof evidence.data !== "string" ||
+        typeof evidence.mimeType !== "string"
+    ) {
+        throw apiError("Format bukti izin tidak valid.");
+    }
+
+    const allowedTypes = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+        "application/pdf": "pdf"
+    };
+    const extension = allowedTypes[evidence.mimeType];
+    if (!extension) {
+        throw apiError("Bukti harus berupa JPG, PNG, WEBP, atau PDF.");
+    }
+    const encoded = evidence.data.replace(/^data:[^,]*;base64,/, "");
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded) || encoded.length % 4 !== 0) {
+        throw apiError("Format file bukti izin tidak valid.");
+    }
+    const buffer = Buffer.from(encoded, "base64");
+    if (
+        !buffer.length ||
+        buffer.length > MAX_LEAVE_EVIDENCE_BYTES ||
+        buffer.toString("base64") !== encoded
+    ) {
+        throw apiError("Ukuran bukti maksimal 3 MB.");
+    }
+    return { buffer, extension, mimeType: evidence.mimeType };
+}
+
+async function uploadLeaveEvidence(nim, evidence) {
+    const upload = getEvidenceUpload(evidence);
+    if (!upload) {
+        return null;
+    }
+    const path = nim + "/" + randomBytes(16).toString("hex") +
+        "." + upload.extension;
+    await storageRequest(
+        "object/" + LEAVE_EVIDENCE_BUCKET + "/" +
+            path.split("/").map(encodeURIComponent).join("/"),
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": upload.mimeType,
+                "x-upsert": "false"
+            },
+            body: upload.buffer
+        }
+    );
+    return path;
+}
+
+async function deleteLeaveEvidence(path) {
+    await storageRequest(
+        "object/" + LEAVE_EVIDENCE_BUCKET + "/" +
+            path.split("/").map(encodeURIComponent).join("/"),
+        { method: "DELETE" }
+    );
+}
+
+async function submitLeave(body) {
+    const session = await requireSession(body);
+    if (session.role !== "user") {
+        throw apiError("Hanya akun user yang dapat mengajukan izin.", 403);
+    }
+    if (session.mustChangePassword) {
+        throw apiError("Ganti sandi sementara sebelum mengajukan izin.");
+    }
+
+    const type = String(body.type || "").trim();
+    const date = String(body.date || "").trim();
+    const reason = String(body.reason || "").trim();
+    if (!["sakit", "keperluan"].includes(type)) {
+        throw apiError("Jenis izin tidak valid.");
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < getWibToday()) {
+        throw apiError("Tanggal izin harus hari ini atau setelahnya.");
+    }
+    if (reason.length < 5 || reason.length > 1000) {
+        throw apiError("Alasan izin harus berisi 5 sampai 1000 karakter.");
+    }
+
+    const evidencePath = await uploadLeaveEvidence(session.nim, body.evidence);
+    try {
+        const inserted = await insertRow("leave_requests", {
+            nim: session.nim,
+            nama: session.nama,
+            jenis: type,
+            tanggal: date,
+            alasan: reason,
+            evidence_path: evidencePath
+        });
+        return {
+            status: true,
+            message: "Pengajuan izin berhasil dikirim dan menunggu persetujuan admin.",
+            request: inserted[0]
+        };
+    } catch (error) {
+        if (evidencePath) {
+            try {
+                await deleteLeaveEvidence(evidencePath);
+            } catch (cleanupError) {
+                console.error("[LEAVE EVIDENCE CLEANUP]", cleanupError);
+            }
+        }
+        if (error.databaseCode === "23505") {
+            throw apiError("Anda sudah memiliki pengajuan izin aktif untuk tanggal tersebut.");
+        }
+        throw error;
+    }
+}
+
+function publicLeaveRequest(row) {
+    return {
+        id: row.id,
+        nim: row.nim,
+        nama: row.nama,
+        type: row.jenis,
+        date: row.tanggal,
+        reason: row.alasan,
+        status: row.status,
+        adminNote: row.catatan_admin || "",
+        hasEvidence: Boolean(row.evidence_path),
+        createdAt: row.created_at
+    };
+}
+
+async function listMyLeaveRequests(body) {
+    const session = await requireSession(body);
+    if (session.role !== "user") {
+        throw apiError("Fitur ini hanya tersedia untuk akun user.", 403);
+    }
+    const rows = await selectAllRows("leave_requests", {
+        select: "id,nim,nama,jenis,tanggal,alasan,status,catatan_admin,evidence_path,created_at",
+        nim: "eq." + session.nim,
+        order: "tanggal.desc,created_at.desc"
+    });
+    return { status: true, requests: rows.map(publicLeaveRequest) };
+}
+
+async function listLeaveRequests(body) {
+    await requireAdmin(body);
+    const rows = await selectAllRows("leave_requests", {
+        select: "id,nim,nama,jenis,tanggal,alasan,status,catatan_admin,evidence_path,created_at",
+        order: "created_at.desc"
+    });
+    const requests = rows.map(publicLeaveRequest);
+    requests.sort((left, right) => {
+        const priority = { pending: 0, approved: 1, rejected: 2 };
+        return priority[left.status] - priority[right.status] ||
+            right.createdAt.localeCompare(left.createdAt);
+    });
+    return { status: true, requests };
+}
+
+async function reviewLeaveRequest(body) {
+    await requireAdmin(body);
+    const id = Number(body.id);
+    const decision = String(body.decision || "");
+    const note = String(body.adminNote || "").trim();
+    if (!Number.isSafeInteger(id) || id < 1) {
+        throw apiError("Pengajuan izin tidak valid.");
+    }
+    if (!["approved", "rejected"].includes(decision)) {
+        throw apiError("Keputusan izin tidak valid.");
+    }
+    if (note.length > 500) {
+        throw apiError("Catatan admin maksimal 500 karakter.");
+    }
+    return databaseRequest("rpc/review_leave_request", {
+        method: "POST",
+        body: JSON.stringify({
+            p_request_id: id,
+            p_decision: decision,
+            p_admin_note: note
+        })
+    });
+}
+
+async function getLeaveEvidenceUrl(body) {
+    const session = await requireSession(body);
+    const id = Number(body.id);
+    if (!Number.isSafeInteger(id) || id < 1) {
+        throw apiError("Bukti izin tidak ditemukan.");
+    }
+    const rows = await selectRows("leave_requests", {
+        select: "id,nim,evidence_path",
+        id: "eq." + id,
+        limit: "1"
+    });
+    const request = rows[0];
+    if (!request || !request.evidence_path) {
+        throw apiError("Bukti izin tidak ditemukan.", 404);
+    }
+    if (session.role !== "admin" && session.nim !== request.nim) {
+        throw apiError("Anda tidak berhak melihat bukti izin ini.", 403);
+    }
+    const signed = await storageRequest(
+        "object/sign/" + LEAVE_EVIDENCE_BUCKET + "/" +
+            request.evidence_path.split("/").map(encodeURIComponent).join("/"),
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ expiresIn: 300 })
+        }
+    );
+    const signedPath = String(signed.signedURL || "");
+    if (!signedPath) {
+        throw apiError("Tautan bukti izin gagal dibuat.", 502);
+    }
+    const storageBaseUrl =
+        requiredEnv("SUPABASE_URL").replace(/\/+$/, "") + "/";
+    const signedUrl = /^https?:\/\//i.test(signedPath)
+        ? new URL(signedPath)
+        : new URL(
+            signedPath.replace(/^\/+/, ""),
+            storageBaseUrl + "storage/v1/"
+        );
+    if (signedUrl.origin !== new URL(storageBaseUrl).origin) {
+        throw apiError("Tautan bukti izin tidak berasal dari project Supabase.", 502);
+    }
+    return {
+        status: true,
+        url: signedUrl.toString()
+    };
+}
+
 async function getHistory(body, allUsers) {
     const session = await requireSession(body);
     if (session.mustChangePassword) {
@@ -621,6 +895,16 @@ async function route(body) {
         case "absen_masuk":
         case "absen_pulang":
             return markAttendance(body, body.action);
+        case "submit_leave":
+            return submitLeave(body);
+        case "my_leave_requests":
+            return listMyLeaveRequests(body);
+        case "list_leave_requests":
+            return listLeaveRequests(body);
+        case "review_leave_request":
+            return reviewLeaveRequest(body);
+        case "leave_evidence_url":
+            return getLeaveEvidenceUrl(body);
         case "riwayat":
             return getHistory(body, false);
         case "riwayat_semua":
