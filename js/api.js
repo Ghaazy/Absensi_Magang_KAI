@@ -46,7 +46,7 @@ async function apiRequest(action, data = {}) {
 
                     headers: {
                         "Content-Type":
-                            "text/plain;charset=utf-8"
+                            "application/json;charset=utf-8"
                     },
 
                     body:

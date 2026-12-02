@@ -5,7 +5,7 @@
 // perubahan file (css/js/html) supaya cache lama
 // dibersihkan dan pengguna dapat versi terbaru.
 
-const CACHE_VERSION = "kai-absensi-v7";
+const CACHE_VERSION = "kai-absensi-v8";
 
 // Semua path relatif terhadap lokasi service-worker.js
 // (penting untuk GitHub Pages yang biasanya berada di
@@ -88,7 +88,11 @@ self.addEventListener("fetch", (event) => {
     }
 
     // Jangan cache request ke endpoint API absensi.
-    if (url.includes("/.netlify/functions/")) {
+    if (
+        url.includes("/api/") ||
+        url.endsWith("/api") ||
+        url.includes("/.netlify/functions/")
+    ) {
         return;
     }
 

@@ -1778,7 +1778,7 @@ if (btnBukaKamera) {
             ? error.message
             : fallback;
         if (message === "Aksi tidak dikenali.") {
-            return "Apps Script yang aktif masih versi lama. Salin Code.gs terbaru lalu terapkan deployment sebagai versi baru.";
+            return "API server belum diperbarui. Pastikan deployment Vercel sudah selesai.";
         }
         return message || fallback;
     },

@@ -12,11 +12,11 @@ const CONFIG = {
 
 
     // =========================================
-    // URL Web App Apps Script (diisi setelah deployment).
+    // Vercel Function di domain yang sama dengan aplikasi.
     // =========================================
 
     API_URL:
-        "https://script.google.com/macros/s/AKfycbxcq6lu1Q6BpXKAlXF7cBMpM0gBqbgCLPgPifqcxoF1UDYERya6TPdFMlaQyHl6PTgc/exec",
+        "/api",
 
 
     // =========================================

@@ -1,0 +1,688 @@
+const {
+    createHash,
+    createHmac,
+    randomBytes,
+    scrypt,
+    timingSafeEqual
+} = require("node:crypto");
+const { promisify } = require("node:util");
+
+const scryptAsync = promisify(scrypt);
+const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+const QR_SLOT_MS = 12 * 60 * 60 * 1000;
+const PAGE_SIZE = 1000;
+const USER_COLUMNS = [
+    "nim",
+    "nama",
+    "email",
+    "divisi",
+    "password_hash",
+    "tanggal_daftar",
+    "role",
+    "must_change_password",
+    "session_version"
+].join(",");
+
+function apiError(message, statusCode = 400) {
+    const error = new Error(message);
+    error.statusCode = statusCode;
+    return error;
+}
+
+function requiredEnv(name) {
+    const value = process.env[name];
+    if (!value) {
+        throw apiError("Konfigurasi server belum lengkap: " + name + ".", 500);
+    }
+    return value;
+}
+
+function assertConfiguration() {
+    requiredEnv("SUPABASE_URL");
+    requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+    requiredEnv("SESSION_SECRET");
+    requiredEnv("QR_SECRET");
+    requiredEnv("ADMIN_NIM");
+    requiredEnv("ADMIN_PASSWORD");
+}
+
+function constantTimeTextEqual(left, right) {
+    const leftBuffer = Buffer.from(String(left));
+    const rightBuffer = Buffer.from(String(right));
+    return leftBuffer.length === rightBuffer.length &&
+        timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function supabaseUrl(path, query = {}) {
+    const url = new URL(
+        "/rest/v1/" + path,
+        requiredEnv("SUPABASE_URL").replace(/\/+$/, "") + "/"
+    );
+    Object.entries(query).forEach(([key, value]) => {
+        url.searchParams.set(key, value);
+    });
+    return url;
+}
+
+async function databaseRequest(path, options = {}, query = {}) {
+    const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+    const response = await fetch(supabaseUrl(path, query), {
+        ...options,
+        headers: {
+            apikey: key,
+            Authorization: "Bearer " + key,
+            "Content-Type": "application/json",
+            ...(options.headers || {})
+        }
+    });
+    const text = await response.text();
+    let result = null;
+    if (text) {
+        try {
+            result = JSON.parse(text);
+        } catch {
+            throw apiError("Database mengirim respons yang tidak valid.", 502);
+        }
+    }
+    if (!response.ok) {
+        const message = result && (result.message || result.error_description);
+        const error = apiError(
+            message || "Database gagal memproses permintaan.",
+            response.status >= 500 ? 502 : 400
+        );
+        error.databaseCode = result && result.code;
+        throw error;
+    }
+    return result;
+}
+
+async function selectRows(table, query = {}) {
+    return databaseRequest(table, { method: "GET" }, query);
+}
+
+async function selectAllRows(table, query = {}) {
+    const rows = [];
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+        const page = await databaseRequest(table, {
+            method: "GET",
+            headers: {
+                Range: offset + "-" + (offset + PAGE_SIZE - 1),
+                "Range-Unit": "items"
+            }
+        }, query);
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) {
+            return rows;
+        }
+    }
+}
+
+async function insertRow(table, row) {
+    return databaseRequest(table, {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(row)
+    });
+}
+
+async function updateRows(table, query, values) {
+    return databaseRequest(table, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(values)
+    }, query);
+}
+
+async function deleteRows(table, query) {
+    return databaseRequest(table, {
+        method: "DELETE",
+        headers: { Prefer: "return=representation" }
+    }, query);
+}
+
+function sha256Hex(value) {
+    return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+async function hashPassword(password) {
+    const salt = randomBytes(16).toString("hex");
+    const derived = await scryptAsync(password, salt, 64);
+    return "scrypt$" + salt + "$" + derived.toString("hex");
+}
+
+async function verifyPassword(password, storedHash) {
+    const stored = String(storedHash || "");
+    const parts = stored.split("$");
+
+    if (parts.length === 3 && parts[0] === "scrypt") {
+        if (!/^[0-9a-f]{32}$/i.test(parts[1]) || !/^[0-9a-f]{128}$/i.test(parts[2])) {
+            return false;
+        }
+        const derived = await scryptAsync(password, parts[1], 64);
+        return constantTimeTextEqual(derived.toString("hex"), parts[2]);
+    }
+
+    if (parts.length === 3 && parts[0] === "sha256") {
+        if (!parts[1] || !/^[0-9a-f]{64}$/i.test(parts[2])) {
+            return false;
+        }
+        return constantTimeTextEqual(
+            "sha256$" + parts[1] + "$" + sha256Hex(parts[1] + "|" + password),
+            stored
+        );
+    }
+
+    // Supports accounts imported before Apps Script stored a salted hash.
+    return Boolean(stored) && constantTimeTextEqual(password, stored);
+}
+
+function createSession(user) {
+    const payload = Buffer.from(JSON.stringify({
+        nim: user.nim,
+        nama: user.nama,
+        role: user.role,
+        mustChangePassword: Boolean(user.mustChangePassword),
+        sessionVersion: Number(user.sessionVersion || 0),
+        exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS
+    })).toString("base64url");
+    const signature = createHmac("sha256", requiredEnv("SESSION_SECRET"))
+        .update(payload)
+        .digest("base64url");
+    return payload + "." + signature;
+}
+
+function verifySession(token) {
+    const parts = String(token || "").split(".");
+    if (parts.length !== 2) {
+        throw apiError("Sesi tidak valid. Silakan login kembali.", 401);
+    }
+
+    const expected = createHmac("sha256", requiredEnv("SESSION_SECRET"))
+        .update(parts[0])
+        .digest();
+    let actual;
+    try {
+        actual = Buffer.from(parts[1], "base64url");
+    } catch {
+        throw apiError("Sesi tidak valid. Silakan login kembali.", 401);
+    }
+    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
+        throw apiError("Sesi tidak valid. Silakan login kembali.", 401);
+    }
+
+    let session;
+    try {
+        session = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+    } catch {
+        throw apiError("Sesi tidak valid. Silakan login kembali.", 401);
+    }
+    if (!session.nim || session.exp <= Math.floor(Date.now() / 1000)) {
+        throw apiError("Sesi berakhir. Silakan login kembali.", 401);
+    }
+    return session;
+}
+
+async function requireSession(body) {
+    const session = verifySession(body.sessionToken);
+    if (session.role === "admin") {
+        if (session.nim !== requiredEnv("ADMIN_NIM")) {
+            throw apiError("Sesi admin tidak valid. Silakan login kembali.", 401);
+        }
+        return session;
+    }
+
+    const rows = await selectRows("users", {
+        select: "nim,session_version,role",
+        nim: "eq." + session.nim,
+        limit: "1"
+    });
+    if (
+        !rows.length ||
+        rows[0].role !== "user" ||
+        Number(rows[0].session_version || 0) !== Number(session.sessionVersion || 0)
+    ) {
+        throw apiError("Sandi akun telah diubah. Silakan login kembali.", 401);
+    }
+    return session;
+}
+
+async function requireAdmin(body) {
+    const session = await requireSession(body);
+    if (session.role !== "admin") {
+        throw apiError("Akses admin diperlukan.", 403);
+    }
+    return session;
+}
+
+function publicUser(row) {
+    return {
+        nim: row.nim,
+        nama: row.nama,
+        email: row.email || "",
+        divisi: row.divisi || "",
+        role: row.role || "user",
+        mustChangePassword: Boolean(row.must_change_password),
+        sessionVersion: Number(row.session_version || 0)
+    };
+}
+
+function formatWibDateTime(date) {
+    const parts = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23"
+    }).format(date);
+    return parts.replace(" ", "T") + "+07:00";
+}
+
+function currentQrSlot() {
+    return Math.floor((Date.now() + WIB_OFFSET_MS) / QR_SLOT_MS);
+}
+
+function qrToken(slot) {
+    return sha256Hex(requiredEnv("QR_SECRET") + ":" + slot).slice(0, 16);
+}
+
+function getValidQrSlot(value) {
+    const match = /^KAI-ABSEN\|(\d+)\|([0-9a-f]{16})$/.exec(
+        String(value || "").trim()
+    );
+    const slot = currentQrSlot();
+    if (
+        !match ||
+        Number(match[1]) !== slot ||
+        !constantTimeTextEqual(match[2], qrToken(slot))
+    ) {
+        throw apiError("QR Code tidak valid atau sudah kedaluwarsa.");
+    }
+    return slot;
+}
+
+async function login(body) {
+    const nim = String(body.nim || "").trim();
+    const password = String(body.password || "");
+    if (!nim || !password) {
+        throw apiError("NIM dan Password wajib diisi.");
+    }
+
+    if (nim === requiredEnv("ADMIN_NIM")) {
+        if (!constantTimeTextEqual(password, requiredEnv("ADMIN_PASSWORD"))) {
+            throw apiError("NIM atau password salah.", 401);
+        }
+        const user = { nim, nama: "Administrator", role: "admin" };
+        return {
+            status: true,
+            message: "Login berhasil.",
+            user,
+            sessionToken: createSession(user)
+        };
+    }
+
+    const rows = await selectRows("users", {
+        select: USER_COLUMNS,
+        nim: "eq." + nim,
+        limit: "1"
+    });
+    const account = rows[0];
+    if (!account || !(await verifyPassword(password, account.password_hash))) {
+        throw apiError("NIM atau password salah.", 401);
+    }
+    if (account.role !== "user") {
+        throw apiError("NIM atau password salah.", 401);
+    }
+
+    if (!String(account.password_hash).startsWith("scrypt$")) {
+        const upgradedHash = await hashPassword(password);
+        const upgraded = await updateRows("users", {
+            nim: "eq." + nim,
+            password_hash: "eq." + account.password_hash
+        }, {
+            password_hash: upgradedHash
+        });
+        if (!upgraded.length) {
+            throw apiError("Sandi akun berubah. Silakan login kembali.", 401);
+        }
+        account.password_hash = upgradedHash;
+    }
+
+    const user = publicUser(account);
+    return {
+        status: true,
+        message: "Login berhasil.",
+        user,
+        sessionToken: createSession(user),
+        mustChangePassword: user.mustChangePassword
+    };
+}
+
+async function register(body) {
+    const nim = String(body.nim || "").trim();
+    const nama = String(body.nama || "").trim();
+    const password = String(body.password || "");
+    if (!nim || !nama || !password) {
+        throw apiError("NIM, nama, dan password wajib diisi.");
+    }
+    if (nim === requiredEnv("ADMIN_NIM")) {
+        throw apiError("NIM sudah terdaftar.");
+    }
+
+    try {
+        await insertRow("users", {
+            nim,
+            nama,
+            email: String(body.email || "").trim(),
+            divisi: String(body.divisi || "").trim(),
+            password_hash: await hashPassword(password),
+            tanggal_daftar: formatWibDateTime(new Date()),
+            role: "user",
+            must_change_password: false,
+            session_version: 0
+        });
+    } catch (error) {
+        if (error.databaseCode === "23505") {
+            throw apiError("NIM sudah terdaftar.");
+        }
+        throw error;
+    }
+    return { status: true, message: "Pendaftaran berhasil." };
+}
+
+async function listUsers(body) {
+    await requireAdmin(body);
+    const rows = await selectAllRows("users", {
+        select: "nim,nama,email,divisi,tanggal_daftar,role",
+        role: "eq.user",
+        order: "tanggal_daftar.desc"
+    });
+    return {
+        status: true,
+        users: rows.map((row) => ({
+            nim: row.nim,
+            nama: row.nama,
+            email: row.email || "",
+            divisi: row.divisi || "",
+            tanggalDaftar: row.tanggal_daftar || "",
+            password: "****",
+            role: row.role
+        }))
+    };
+}
+
+async function updateUser(body) {
+    await requireAdmin(body);
+    const nim = String(body.nim || "").trim();
+    const nama = String(body.nama || "").trim();
+    if (!nim || !nama || nim === requiredEnv("ADMIN_NIM")) {
+        throw apiError("NIM dan nama user wajib diisi.");
+    }
+    const updated = await updateRows("users", {
+        nim: "eq." + nim,
+        role: "eq.user"
+    }, {
+        nama,
+        email: String(body.email || "").trim(),
+        divisi: String(body.divisi || "").trim(),
+        updated_at: new Date().toISOString()
+    });
+    if (!updated.length) {
+        throw apiError("Akun user tidak ditemukan.", 404);
+    }
+    return { status: true, message: "Data akun berhasil diperbarui." };
+}
+
+async function deleteUser(body) {
+    await requireAdmin(body);
+    const nim = String(body.nim || "").trim();
+    if (!nim || nim === requiredEnv("ADMIN_NIM")) {
+        throw apiError("Akun yang dipilih tidak valid.");
+    }
+    const deleted = await deleteRows("users", {
+        nim: "eq." + nim,
+        role: "eq.user"
+    });
+    if (!deleted.length) {
+        throw apiError("Akun user tidak ditemukan.", 404);
+    }
+    return {
+        status: true,
+        message: "Akun berhasil dihapus. Riwayat absensi tetap disimpan."
+    };
+}
+
+async function resetPassword(body) {
+    await requireAdmin(body);
+    const nim = String(body.nim || "").trim();
+    if (!nim || nim === requiredEnv("ADMIN_NIM")) {
+        throw apiError("Akun yang dipilih tidak valid.");
+    }
+    const accounts = await selectRows("users", {
+        select: "session_version",
+        nim: "eq." + nim,
+        role: "eq.user",
+        limit: "1"
+    });
+    if (!accounts.length) {
+        throw apiError("Akun user tidak ditemukan.", 404);
+    }
+
+    const temporaryPassword = randomBytes(10).toString("hex").toUpperCase();
+    const updated = await updateRows("users", {
+        nim: "eq." + nim,
+        role: "eq.user",
+        session_version: "eq." + Number(accounts[0].session_version || 0)
+    }, {
+        password_hash: await hashPassword(temporaryPassword),
+        must_change_password: true,
+        session_version: Number(accounts[0].session_version || 0) + 1,
+        updated_at: new Date().toISOString()
+    });
+    if (!updated.length) {
+        throw apiError("Akun user tidak ditemukan.", 404);
+    }
+    return {
+        status: true,
+        message: "Sandi sementara dibuat. Salin dan sampaikan secara pribadi kepada user.",
+        temporaryPassword
+    };
+}
+
+async function changePassword(body) {
+    const session = await requireSession(body);
+    if (session.role !== "user" || !session.mustChangePassword) {
+        throw apiError("Akun ini tidak sedang diwajibkan mengganti sandi.");
+    }
+    const newPassword = String(body.newPassword || "");
+    if (newPassword.length < 8) {
+        throw apiError("Sandi baru minimal 8 karakter.");
+    }
+
+    const currentRows = await selectRows("users", {
+        select: "nim,nama,email,divisi,session_version,role,must_change_password",
+        nim: "eq." + session.nim,
+        role: "eq.user",
+        limit: "1"
+    });
+    const account = currentRows[0];
+    if (!account || !account.must_change_password) {
+        throw apiError("Akun ini tidak sedang diwajibkan mengganti sandi.");
+    }
+    const updated = await updateRows("users", {
+        nim: "eq." + session.nim,
+        session_version: "eq." + Number(session.sessionVersion || 0)
+    }, {
+        password_hash: await hashPassword(newPassword),
+        must_change_password: false,
+        session_version: Number(account.session_version || 0) + 1,
+        updated_at: new Date().toISOString()
+    });
+    if (!updated.length) {
+        throw apiError("Sandi akun telah diubah. Silakan login kembali.", 401);
+    }
+
+    const user = publicUser(updated[0]);
+    return {
+        status: true,
+        message: "Sandi berhasil diganti.",
+        user,
+        sessionToken: createSession(user)
+    };
+}
+
+async function currentQr(body) {
+    await requireAdmin(body);
+    const slot = currentQrSlot();
+    return {
+        status: true,
+        qr: {
+            slot,
+            token: qrToken(slot),
+            payload: "KAI-ABSEN|" + slot + "|" + qrToken(slot),
+            expiresAt: (slot + 1) * QR_SLOT_MS - WIB_OFFSET_MS
+        }
+    };
+}
+
+async function markAttendance(body, action) {
+    const session = await requireSession(body);
+    if (session.role !== "user") {
+        throw apiError("Hanya akun user yang dapat melakukan absensi.", 403);
+    }
+    if (session.mustChangePassword) {
+        throw apiError("Ganti sandi sementara sebelum menggunakan absensi.");
+    }
+    const slot = getValidQrSlot(body.qr);
+    const result = await databaseRequest("rpc/mark_attendance", {
+        method: "POST",
+        body: JSON.stringify({
+            p_nim: session.nim,
+            p_nama: session.nama,
+            p_action: action,
+            p_qr_slot: slot
+        })
+    });
+    return result;
+}
+
+async function getHistory(body, allUsers) {
+    const session = await requireSession(body);
+    if (session.mustChangePassword) {
+        throw apiError("Ganti sandi sementara sebelum membuka riwayat.");
+    }
+    if (allUsers && session.role !== "admin") {
+        throw apiError("Akses admin diperlukan.", 403);
+    }
+    const query = {
+        select: "nim,nama,tanggal,jam_masuk,jam_pulang,qr_masuk_slot,qr_pulang_slot,status",
+        order: "tanggal.desc,jam_masuk.desc"
+    };
+    if (!allUsers) {
+        query.nim = "eq." + session.nim;
+    }
+    const rows = await selectAllRows("attendance", query);
+    return {
+        status: true,
+        riwayat: rows.map((row) => ({
+            nim: row.nim,
+            nama: row.nama,
+            tanggal: row.tanggal,
+            jamMasuk: row.jam_masuk || "",
+            jamPulang: row.jam_pulang || "",
+            qrMasukSlot: row.qr_masuk_slot == null ? "" : row.qr_masuk_slot,
+            qrPulangSlot: row.qr_pulang_slot == null ? "" : row.qr_pulang_slot,
+            status: row.status || ""
+        }))
+    };
+}
+
+async function route(body) {
+    switch (body.action) {
+        case "login":
+            return login(body);
+        case "register":
+            return register(body);
+        case "list_users":
+            return listUsers(body);
+        case "update_user":
+            return updateUser(body);
+        case "delete_user":
+            return deleteUser(body);
+        case "reset_password":
+            return resetPassword(body);
+        case "change_password":
+            return changePassword(body);
+        case "qr_current":
+            return currentQr(body);
+        case "absen_masuk":
+        case "absen_pulang":
+            return markAttendance(body, body.action);
+        case "riwayat":
+            return getHistory(body, false);
+        case "riwayat_semua":
+            return getHistory(body, true);
+        default:
+            throw apiError("Aksi tidak dikenali.");
+    }
+}
+
+module.exports = async function handler(req, res) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+
+    if (req.method === "GET") {
+        try {
+            assertConfiguration();
+            await selectRows("users", { select: "nim", limit: "0" });
+            return res.status(200).json({
+                status: true,
+                message: "Absensi Magang KAI API siap.",
+                version: "vercel-supabase-v1"
+            });
+        } catch (error) {
+            console.error("[API HEALTH]", error);
+            return res.status(503).json({
+                status: false,
+                message: "API belum siap. Periksa konfigurasi Vercel dan koneksi database."
+            });
+        }
+    }
+    if (req.method !== "POST") {
+        res.setHeader("Allow", "GET, POST");
+        return res.status(405).json({
+            status: false,
+            message: "Metode request tidak didukung."
+        });
+    }
+
+    try {
+        assertConfiguration();
+        let body = req.body;
+        if (Buffer.isBuffer(body)) {
+            body = body.toString("utf8");
+        }
+        if (typeof body === "string") {
+            try {
+                body = JSON.parse(body);
+            } catch {
+                throw apiError("Format request JSON tidak valid.");
+            }
+        }
+        if (!body || typeof body !== "object" || Array.isArray(body)) {
+            throw apiError("Format request JSON tidak valid.");
+        }
+        const result = await route(body);
+        return res.status(200).json(result);
+    } catch (error) {
+        console.error("[API]", error);
+        const statusCode = Number(error.statusCode) || 500;
+        return res.status(statusCode).json({
+            status: false,
+            message: error.message || "Terjadi kesalahan pada server."
+        });
+    }
+};

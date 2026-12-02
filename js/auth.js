@@ -28,7 +28,7 @@ const Auth = {
             }
 
 
-            // Login melalui API Apps Script.
+            // Login melalui API backend.
             const result =
                 await apiRequest(
                     "login",
