@@ -10,6 +10,8 @@ const Dashboard = {
     activeQrSlot: null,
     qrClockTimer: null,
     qrVisibilityHandler: null,
+    userClockTimer: null,
+    userClockVisibilityHandler: null,
     adminHistoryData: [],
     adminDailyAttendanceData: null,
     adminUser: null,
@@ -140,6 +142,84 @@ const Dashboard = {
         ).format(
             new Date(timestamp)
         );
+
+    },
+
+
+    startUserClock: function () {
+
+        this.stopUserClock();
+        this.updateUserClock();
+
+        this.userClockVisibilityHandler = () => {
+            if (!document.hidden) {
+                this.updateUserClock();
+            }
+        };
+
+        document.addEventListener(
+            "visibilitychange",
+            this.userClockVisibilityHandler
+        );
+
+        this.userClockTimer = setInterval(
+            () => this.updateUserClock(),
+            1000
+        );
+
+    },
+
+
+    stopUserClock: function () {
+
+        if (this.userClockTimer) {
+            clearInterval(this.userClockTimer);
+            this.userClockTimer = null;
+        }
+
+        if (this.userClockVisibilityHandler) {
+            document.removeEventListener(
+                "visibilitychange",
+                this.userClockVisibilityHandler
+            );
+            this.userClockVisibilityHandler = null;
+        }
+
+    },
+
+
+    updateUserClock: function () {
+
+        const timeElement =
+            document.getElementById("userClockTime");
+        const dateElement =
+            document.getElementById("userClockDate");
+
+        if (!timeElement || !dateElement) {
+            this.stopUserClock();
+            return;
+        }
+
+        const now = new Date();
+
+        timeElement.textContent =
+            new Intl.DateTimeFormat("id-ID", {
+                timeZone: "Asia/Jakarta",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hourCycle: "h23"
+            }).format(now);
+        timeElement.dateTime = now.toISOString();
+
+        dateElement.textContent =
+            new Intl.DateTimeFormat("id-ID", {
+                timeZone: "Asia/Jakarta",
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric"
+            }).format(now);
 
     },
 
@@ -302,6 +382,8 @@ const Dashboard = {
     // =========================================
 
     show: async function () {
+
+        this.stopUserClock();
 
         const user = Auth.getUser();
 
@@ -490,6 +572,14 @@ const Dashboard = {
 
             </div>
 
+            <section class="user-clock-card" aria-label="Waktu saat ini di WIB">
+                <div>
+                    <p class="user-clock-label">Waktu saat ini (WIB)</p>
+                    <time id="userClockTime" class="user-clock-time"></time>
+                </div>
+                <p id="userClockDate" class="user-clock-date"></p>
+            </section>
+
 
             <!-- ==============================
                  SCANNER + ABSENSI
@@ -667,6 +757,7 @@ const Dashboard = {
 
         `;
 
+        this.startUserClock();
 
         // =====================================
         // EVENT BUTTON ABSEN MASUK

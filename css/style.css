@@ -491,6 +491,39 @@ button {
 
 }
 
+.user-clock-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    border-radius: 14px;
+    background: #0f4c81;
+    color: #ffffff;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+}
+
+.user-clock-label {
+    margin-bottom: 4px;
+    font-size: 0.9rem;
+    opacity: 0.85;
+}
+
+.user-clock-time {
+    display: block;
+    font-size: clamp(2rem, 5vw, 2.6rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+}
+
+.user-clock-date {
+    font-weight: 600;
+    text-align: right;
+    text-transform: capitalize;
+}
+
 
 .admin-qr-controls {
 
@@ -1287,6 +1320,16 @@ td {
 
         padding: 12px;
 
+    }
+
+    .user-clock-card {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .user-clock-date {
+        text-align: left;
     }
 
 }
