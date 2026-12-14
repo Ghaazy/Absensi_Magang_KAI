@@ -11,6 +11,7 @@ const Dashboard = {
     qrClockTimer: null,
     qrVisibilityHandler: null,
     adminHistoryData: [],
+    adminDailyAttendanceData: null,
     adminUser: null,
     lastAdminHistorySlot: null,
 
@@ -1561,6 +1562,7 @@ if (btnBukaKamera) {
                 <nav class="admin-navigation" aria-label="Navigasi dashboard admin">
                     <a class="btn-primary" href="#adminUserManagement">Kelola Akun User</a>
                     <a class="btn-secondary" href="#adminLeaveManagement">Pengajuan Izin</a>
+                    <a class="btn-secondary" href="#adminDailyAttendance">Riwayat Kehadiran</a>
                     <a class="btn-secondary" href="#adminAttendance">Data Absensi</a>
                 </nav>
 
@@ -1590,6 +1592,33 @@ if (btnBukaKamera) {
                     </div>
                     <div id="adminLeaveMessage" class="message" role="status"></div>
                     <div id="adminLeaveRequests">Memuat pengajuan izin...</div>
+                </section>
+
+                <section id="adminDailyAttendance" class="admin-user-management admin-daily-attendance">
+                    <div class="section-header">
+                        <div>
+                            <h3>Riwayat Kehadiran Harian</h3>
+                            <p>Ringkasan Hadir, Izin, Sakit, dan Alpha untuk tanggal yang dipilih. Alpha dihitung Senin–Jumat; akhir pekan dan hari libur nasional tidak diperhitungkan.</p>
+                        </div>
+                    </div>
+                    <div class="admin-daily-controls">
+                        <label for="adminAttendanceDate">Tanggal</label>
+                        <input id="adminAttendanceDate" type="date">
+                        <button id="btnAdminDailyRefresh" class="btn-primary" type="button">
+                            Tampilkan
+                        </button>
+                        <label for="adminAttendanceStatusFilter">Filter status</label>
+                        <select id="adminAttendanceStatusFilter">
+                            <option value="Semua">Semua status</option>
+                            <option value="Hadir">Hadir</option>
+                            <option value="Izin">Izin</option>
+                            <option value="Sakit">Sakit</option>
+                            <option value="Alpha">Alpha</option>
+                        </select>
+                    </div>
+                    <p id="adminDailyAttendanceMessage" class="admin-history-note" role="status"></p>
+                    <div id="adminDailyAttendanceSummary" class="attendance-summary"></div>
+                    <div id="adminDailyAttendanceTable">Pilih tanggal untuk memuat riwayat.</div>
                 </section>
 
 
@@ -1781,6 +1810,34 @@ if (btnBukaKamera) {
             leaveRefresh.addEventListener(
                 "click",
                 () => this.loadAdminLeaveRequests()
+            );
+        }
+
+        const dailyDate =
+            document.getElementById("adminAttendanceDate");
+        if (dailyDate) {
+            const today = new Date(Date.now() + QR_WIB_OFFSET)
+                .toISOString()
+                .slice(0, 10);
+            dailyDate.max = today;
+            dailyDate.value = today;
+        }
+
+        const dailyRefresh =
+            document.getElementById("btnAdminDailyRefresh");
+        if (dailyRefresh) {
+            dailyRefresh.addEventListener(
+                "click",
+                () => this.loadAdminDailyAttendance()
+            );
+        }
+
+        const dailyStatusFilter =
+            document.getElementById("adminAttendanceStatusFilter");
+        if (dailyStatusFilter) {
+            dailyStatusFilter.addEventListener(
+                "change",
+                () => this.renderAdminDailyAttendance()
             );
         }
 
@@ -2013,9 +2070,117 @@ if (btnBukaKamera) {
 
         await this.loadAdminUsers();
         await this.loadAdminLeaveRequests();
+        await this.loadAdminDailyAttendance();
 
     },
 
+
+    loadAdminDailyAttendance: async function () {
+        const dateInput =
+            document.getElementById("adminAttendanceDate");
+        const message =
+            document.getElementById("adminDailyAttendanceMessage");
+        const table =
+            document.getElementById("adminDailyAttendanceTable");
+        const summary =
+            document.getElementById("adminDailyAttendanceSummary");
+        if (!dateInput || !table || !summary) return;
+
+        message.textContent = "";
+        message.classList.remove("error");
+        table.textContent = "Memuat riwayat kehadiran...";
+        summary.innerHTML = "";
+
+        try {
+            const result = await apiRequest("riwayat_harian", {
+                date: dateInput.value
+            });
+            if (!result || !result.status) {
+                throw new Error(
+                    result && result.message
+                        ? result.message
+                        : "Riwayat kehadiran gagal dimuat."
+                );
+            }
+
+            this.adminDailyAttendanceData = result;
+            message.textContent = result.isWorkday
+                ? "Hari kerja. User terdaftar tanpa catatan Hadir, Izin, atau Sakit dihitung Alpha. Hari libur nasional belum dikecualikan."
+                : "Akhir pekan. Alpha tidak dihitung; status ditampilkan sebagai Libur.";
+            this.renderAdminDailyAttendance();
+        } catch (error) {
+            this.adminDailyAttendanceData = null;
+            summary.innerHTML = "";
+            table.innerHTML = `
+                <p class="error">${this.escape(
+                    this.getAdminApiErrorMessage(
+                        error,
+                        "Riwayat kehadiran gagal dimuat."
+                    )
+                )}</p>
+            `;
+        }
+    },
+
+    renderAdminDailyAttendance: function () {
+        const data = this.adminDailyAttendanceData;
+        const summaryContainer =
+            document.getElementById("adminDailyAttendanceSummary");
+        const tableContainer =
+            document.getElementById("adminDailyAttendanceTable");
+        const statusFilter =
+            document.getElementById("adminAttendanceStatusFilter");
+        if (!data || !summaryContainer || !tableContainer || !statusFilter) return;
+
+        const labels = ["Hadir", "Izin", "Sakit", "Alpha"];
+        summaryContainer.innerHTML = labels.map((status) => `
+            <div class="attendance-summary-card status-${status.toLowerCase()}">
+                <strong>${Number(data.summary[status] || 0)}</strong>
+                <span>${status}</span>
+            </div>
+        `).join("");
+
+        const selectedStatus = statusFilter.value;
+        const records = (data.records || []).filter((record) =>
+            selectedStatus === "Semua" || record.status === selectedStatus
+        );
+        if (!records.length) {
+            tableContainer.innerHTML =
+                '<p class="empty">Tidak ada data untuk filter status ini.</p>';
+            return;
+        }
+
+        tableContainer.innerHTML = `
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>NIM</th>
+                            <th>Nama</th>
+                            <th>Divisi</th>
+                            <th>Jam Masuk</th>
+                            <th>Jam Pulang</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>${records.map((record) => `
+                        <tr>
+                            <td>${this.escape(record.nim)}</td>
+                            <td>${this.escape(record.nama)}</td>
+                            <td>${this.escape(record.divisi || "-")}</td>
+                            <td>${this.escape(record.jamMasuk || "-")}</td>
+                            <td>${this.escape(record.jamPulang || "-")}</td>
+                            <td>
+                                <span class="attendance-status status-${record.status.toLowerCase().replace(/[^a-z]/g, "")}">
+                                    ${this.escape(record.status)}
+                                </span>
+                            </td>
+                        </tr>
+                    `).join("")}</tbody>
+                </table>
+            </div>
+        `;
+    },
 
     loadAdminLeaveRequests: async function () {
         const container =

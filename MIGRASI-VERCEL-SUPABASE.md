@@ -30,6 +30,8 @@ Jika absen menampilkan error bahwa kolom `jam_masuk` atau `jam_pulang` bertipe `
 - Admin meninjau pengajuan dari bagian **Pengajuan Izin** di dashboard. Persetujuan otomatis mencatat status `Sakit` atau `Izin` pada riwayat absensi. Jika user sudah absen masuk pada tanggal itu, persetujuan ditolak agar rekaman hadir tidak tertimpa.
 - Setelah SQL dijalankan dan kode terbaru di-deploy ke Vercel, refresh aplikasi. Bukti disimpan di bucket privat dan hanya dapat dibuka oleh pemilik pengajuan atau admin melalui tautan sementara.
 
+Dashboard admin juga memiliki **Riwayat Kehadiran Harian** dengan filter tanggal/status dan ringkasan Hadir, Izin, Sakit, serta Alpha. Alpha dihitung untuk Senin–Jumat bagi akun yang sudah terdaftar pada tanggal tersebut; akhir pekan dan hari libur nasional tidak diperhitungkan otomatis.
+
 ## 2. Hubungkan repository dengan Vercel
 
 1. Impor repository GitHub `Ghaazy/Absensi_Magang_KAI` ke Vercel.

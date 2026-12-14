@@ -874,6 +874,109 @@ async function getHistory(body, allUsers) {
     };
 }
 
+async function getDailyAttendanceSummary(body) {
+    await requireAdmin(body);
+    const date = String(body.date || getWibToday()).trim();
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? new Date(date + "T00:00:00Z")
+        : null;
+    if (
+        !parsedDate ||
+        !Number.isFinite(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== date ||
+        date > getWibToday()
+    ) {
+        throw apiError("Pilih tanggal yang valid, hari ini atau sebelumnya.");
+    }
+
+    const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+    const isWorkday = weekday >= 1 && weekday <= 5;
+    const [users, attendance] = await Promise.all([
+        selectAllRows("users", {
+            select: "nim,nama,divisi,tanggal_daftar",
+            role: "eq.user",
+            order: "nama.asc"
+        }),
+        selectAllRows("attendance", {
+            select: "nim,nama,tanggal,jam_masuk,jam_pulang,status",
+            tanggal: "eq." + date
+        })
+    ]);
+
+    const attendanceByNim = new Map(
+        attendance.map((row) => [row.nim, row])
+    );
+    const records = users.map((user) => {
+        const attendanceRow = attendanceByNim.get(user.nim);
+        const registrationValue = String(user.tanggal_daftar || "");
+        let registrationDate = "";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(registrationValue)) {
+            registrationDate = registrationValue;
+        } else if (registrationValue && !Number.isNaN(Date.parse(registrationValue))) {
+            registrationDate = new Intl.DateTimeFormat("sv-SE", {
+                timeZone: "Asia/Jakarta",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).format(new Date(registrationValue));
+        }
+        let status;
+
+        if (registrationDate && date < registrationDate) {
+            status = "Belum terdaftar";
+        } else if (!isWorkday) {
+            status = "Libur";
+        } else if (!attendanceRow) {
+            status = "Alpha";
+        } else {
+            const storedStatus = String(attendanceRow.status || "")
+                .trim()
+                .toLowerCase();
+            if (storedStatus === "izin") {
+                status = "Izin";
+            } else if (storedStatus === "sakit") {
+                status = "Sakit";
+            } else if (storedStatus === "alpha" || storedStatus === "alpa") {
+                status = "Alpha";
+            } else if (storedStatus === "hadir" || attendanceRow.jam_masuk) {
+                status = "Hadir";
+            } else {
+                status = "Alpha";
+            }
+        }
+
+        return {
+            nim: user.nim,
+            nama: user.nama,
+            divisi: user.divisi || "",
+            tanggal: date,
+            jamMasuk: attendanceRow && attendanceRow.jam_masuk || "",
+            jamPulang: attendanceRow && attendanceRow.jam_pulang || "",
+            status
+        };
+    });
+
+    const summary = {
+        Hadir: 0,
+        Izin: 0,
+        Sakit: 0,
+        Alpha: 0
+    };
+    records.forEach((record) => {
+        if (Object.prototype.hasOwnProperty.call(summary, record.status)) {
+            summary[record.status] += 1;
+        }
+    });
+
+    return {
+        status: true,
+        date,
+        isWorkday,
+        summary,
+        records
+    };
+}
+
 async function route(body) {
     switch (body.action) {
         case "login":
@@ -909,6 +1012,8 @@ async function route(body) {
             return getHistory(body, false);
         case "riwayat_semua":
             return getHistory(body, true);
+        case "riwayat_harian":
+            return getDailyAttendanceSummary(body);
         default:
             throw apiError("Aksi tidak dikenali.");
     }

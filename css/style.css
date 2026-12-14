@@ -620,6 +620,79 @@ button {
     font-size: 0.9rem;
 }
 
+.admin-daily-controls {
+    display: grid;
+    grid-template-columns: auto minmax(150px, 1fr) auto auto minmax(150px, 1fr);
+    align-items: center;
+    gap: 10px;
+    margin: 16px 0;
+}
+
+.admin-daily-controls input,
+.admin-daily-controls select {
+    min-height: 42px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    font: inherit;
+}
+
+.admin-daily-controls button {
+    min-height: 42px;
+    padding: 8px 16px;
+}
+
+.admin-daily-controls label {
+    font-weight: 600;
+}
+
+.attendance-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.attendance-summary-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #f8fafc;
+}
+
+.attendance-summary-card strong {
+    font-size: 1.5rem;
+}
+
+.attendance-summary-card.status-hadir,
+.attendance-status.status-hadir {
+    color: #146c43;
+}
+
+.attendance-summary-card.status-izin,
+.attendance-status.status-izin {
+    color: #0f4c81;
+}
+
+.attendance-summary-card.status-sakit,
+.attendance-status.status-sakit {
+    color: #9a6700;
+}
+
+.attendance-summary-card.status-alpha,
+.attendance-status.status-alpha {
+    color: #b42318;
+}
+
+.attendance-status {
+    font-weight: 700;
+}
+
 .print-report-title {
     display: none;
 }
@@ -730,6 +803,14 @@ button {
 
     .admin-history-controls {
         grid-template-columns: 1fr 1fr;
+    }
+
+    .admin-daily-controls {
+        grid-template-columns: 1fr;
+    }
+
+    .attendance-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .admin-history-controls strong {
