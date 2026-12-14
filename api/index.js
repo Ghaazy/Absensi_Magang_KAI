@@ -261,10 +261,10 @@ function verifySession(token) {
 
 async function requireSession(body) {
     const session = verifySession(body.sessionToken);
-    if (session.role === "admin") {
-        if (session.nim !== requiredEnv("ADMIN_NIM")) {
-            throw apiError("Sesi admin tidak valid. Silakan login kembali.", 401);
-        }
+    if (
+        session.role === "admin" &&
+        session.nim === requiredEnv("ADMIN_NIM")
+    ) {
         return session;
     }
 
@@ -275,10 +275,11 @@ async function requireSession(body) {
     });
     if (
         !rows.length ||
-        rows[0].role !== "user" ||
+        !["user", "admin"].includes(session.role) ||
+        rows[0].role !== session.role ||
         Number(rows[0].session_version || 0) !== Number(session.sessionVersion || 0)
     ) {
-        throw apiError("Sandi akun telah diubah. Silakan login kembali.", 401);
+        throw apiError("Sesi akun berubah. Silakan login kembali.", 401);
     }
     return session;
 }
@@ -369,7 +370,7 @@ async function login(body) {
     if (!account || !(await verifyPassword(password, account.password_hash))) {
         throw apiError("NIM atau password salah.", 401);
     }
-    if (account.role !== "user") {
+    if (!["user", "admin"].includes(account.role)) {
         throw apiError("NIM atau password salah.", 401);
     }
 
@@ -433,12 +434,12 @@ async function listUsers(body) {
     await requireAdmin(body);
     const rows = await selectAllRows("users", {
         select: "nim,nama,email,divisi,tanggal_daftar,role",
-        role: "eq.user",
+        role: "in.(user,admin)",
         order: "tanggal_daftar.desc"
     });
     return {
         status: true,
-        users: rows.map((row) => ({
+        users: rows.filter((row) => row.nim !== requiredEnv("ADMIN_NIM")).map((row) => ({
             nim: row.nim,
             nama: row.nama,
             email: row.email || "",
@@ -447,6 +448,41 @@ async function listUsers(body) {
             password: "****",
             role: row.role
         }))
+    };
+}
+
+async function promoteUser(body) {
+    await requireAdmin(body);
+    const nim = String(body.nim || "").trim();
+    if (!nim || nim === requiredEnv("ADMIN_NIM")) {
+        throw apiError("Akun yang dipilih tidak valid.");
+    }
+
+    const accounts = await selectRows("users", {
+        select: "role,session_version",
+        nim: "eq." + nim,
+        limit: "1"
+    });
+    const account = accounts[0];
+    if (!account || account.role !== "user") {
+        throw apiError("Akun user tidak ditemukan atau sudah menjadi admin.", 404);
+    }
+
+    const updated = await updateRows("users", {
+        nim: "eq." + nim,
+        role: "eq.user",
+        session_version: "eq." + Number(account.session_version || 0)
+    }, {
+        role: "admin",
+        session_version: Number(account.session_version || 0) + 1,
+        updated_at: new Date().toISOString()
+    });
+    if (!updated.length) {
+        throw apiError("Data akun berubah. Muat ulang daftar lalu coba lagi.", 409);
+    }
+    return {
+        status: true,
+        message: "Akun berhasil dijadikan admin. User harus login kembali."
     };
 }
 
@@ -985,6 +1021,8 @@ async function route(body) {
             return register(body);
         case "list_users":
             return listUsers(body);
+        case "promote_user":
+            return promoteUser(body);
         case "update_user":
             return updateUser(body);
         case "delete_user":

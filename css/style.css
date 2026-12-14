@@ -597,6 +597,23 @@ button {
     font-size: 0.9rem;
 }
 
+.admin-user-role {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #e8f1fb;
+    color: #0f4c81;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.admin-user-role.is-admin {
+    background: #e8f7ee;
+    color: #146c43;
+}
+
 .admin-user-registered {
     text-align: right;
 }
@@ -648,7 +665,7 @@ button {
 
 .admin-account-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
     margin-top: 14px;
 }
@@ -664,6 +681,24 @@ button {
     font-family: inherit;
     line-height: 1.2;
     white-space: normal;
+}
+
+.admin-user-readonly {
+    grid-column: 1 / -1;
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+.btn-promote {
+    border: 0;
+    border-radius: 8px;
+    background: #198754;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.btn-promote:hover {
+    background: #146c43;
 }
 
 .btn-danger {

@@ -1910,7 +1910,7 @@ if (btnBukaKamera) {
         if (adminUsers) {
             adminUsers.addEventListener("click", async (event) => {
                 const button = event.target.closest(
-                    "[data-reset-user], [data-save-user], [data-delete-user]"
+                    "[data-reset-user], [data-save-user], [data-delete-user], [data-promote-user]"
                 );
 
                 if (!button || button.disabled) {
@@ -1920,7 +1920,8 @@ if (btnBukaKamera) {
                 const nim =
                     button.dataset.resetUser ||
                     button.dataset.saveUser ||
-                    button.dataset.deleteUser;
+                    button.dataset.deleteUser ||
+                    button.dataset.promoteUser;
 
                 const resultContainer =
                     document.getElementById("adminResetResult");
@@ -1928,6 +1929,27 @@ if (btnBukaKamera) {
                 button.disabled = true;
 
                 try {
+                    if (button.hasAttribute("data-promote-user")) {
+                        if (!window.confirm(
+                            `Jadikan NIM ${nim} sebagai admin? Akun ini dapat mengelola akun dan data absensi, dan harus login kembali.`
+                        )) {
+                            button.disabled = false;
+                            return;
+                        }
+                        const result = await apiRequest("promote_user", { nim: nim });
+                        if (!result || !result.status) {
+                            throw new Error(
+                                result && result.message
+                                    ? result.message
+                                    : "Akun gagal dijadikan admin."
+                            );
+                        }
+                        resultContainer.textContent = result.message;
+                        resultContainer.classList.add("success");
+                        await this.loadAdminUsers();
+                        return;
+                    }
+
                     if (button.hasAttribute("data-save-user")) {
                         const row = button.closest("[data-user-row]");
                         const emailField =
@@ -2291,12 +2313,18 @@ if (btnBukaKamera) {
                 return;
             }
 
-            const rows = users.map((user) => `
-                <article class="admin-user-row" data-user-row>
+            const rows = users.map((user) => {
+                const isAdmin = user.role === "admin";
+                const disabled = isAdmin ? "disabled" : "";
+                return `
+                <article class="admin-user-row${isAdmin ? " is-admin" : ""}" data-user-row>
                     <div class="admin-user-row-header">
                         <div>
                             <h4>${this.escape(user.nama)}</h4>
                             <p>NIM: <strong>${this.escape(user.nim)}</strong></p>
+                            <span class="admin-user-role${isAdmin ? " is-admin" : ""}">
+                                ${isAdmin ? "Admin" : "User"}
+                            </span>
                         </div>
                         <p class="admin-user-registered">
                             Terdaftar: ${this.escape(
@@ -2309,19 +2337,19 @@ if (btnBukaKamera) {
                             Nama
                             <input data-user-field="nama"
                                 aria-label="Nama ${this.escape(user.nim)}"
-                                value="${this.escape(user.nama)}" required>
+                                value="${this.escape(user.nama)}" required ${disabled}>
                         </label>
                         <label>
                             Email
                             <input data-user-field="email" type="email"
                                 aria-label="Email ${this.escape(user.nim)}"
-                                value="${this.escape(user.email || "")}">
+                                value="${this.escape(user.email || "")}" ${disabled}>
                         </label>
                         <label>
                             Divisi
                             <input data-user-field="divisi"
                                 aria-label="Divisi ${this.escape(user.nim)}"
-                                value="${this.escape(user.divisi || "")}">
+                                value="${this.escape(user.divisi || "")}" ${disabled}>
                         </label>
                         <div class="admin-user-password">
                             <span>Password</span>
@@ -2329,24 +2357,34 @@ if (btnBukaKamera) {
                         </div>
                     </div>
                     <div class="admin-user-actions admin-account-actions">
-                        <button
-                            class="btn-primary"
-                            type="button"
-                            data-save-user="${this.escape(user.nim)}"
-                        >Simpan</button>
-                        <button
-                            class="btn-secondary admin-reset-password"
-                            type="button"
-                            data-reset-user="${this.escape(user.nim)}"
-                        >Reset sandi</button>
-                        <button
-                            class="btn-danger"
-                            type="button"
-                            data-delete-user="${this.escape(user.nim)}"
-                        >Hapus</button>
+                        ${isAdmin
+                            ? '<span class="admin-user-readonly">Akun admin tidak dapat dikelola dari bagian user.</span>'
+                            : `
+                                <button
+                                    class="btn-primary"
+                                    type="button"
+                                    data-save-user="${this.escape(user.nim)}"
+                                >Simpan</button>
+                                <button
+                                    class="btn-secondary admin-reset-password"
+                                    type="button"
+                                    data-reset-user="${this.escape(user.nim)}"
+                                >Reset sandi</button>
+                                <button
+                                    class="btn-danger"
+                                    type="button"
+                                    data-delete-user="${this.escape(user.nim)}"
+                                >Hapus</button>
+                                <button
+                                    class="btn-promote"
+                                    type="button"
+                                    data-promote-user="${this.escape(user.nim)}"
+                                >Jadikan admin</button>
+                            `}
                     </div>
                 </article>
-            `).join("");
+            `;
+            }).join("");
 
             container.innerHTML = `
                 <div class="admin-users-list">${rows}</div>

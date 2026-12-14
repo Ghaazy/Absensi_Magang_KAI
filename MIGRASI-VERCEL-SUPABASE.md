@@ -32,6 +32,8 @@ Jika absen menampilkan error bahwa kolom `jam_masuk` atau `jam_pulang` bertipe `
 
 Dashboard admin juga memiliki **Riwayat Kehadiran Harian** dengan filter tanggal/status dan ringkasan Hadir, Izin, Sakit, serta Alpha. Alpha dihitung untuk Senin–Jumat bagi akun yang sudah terdaftar pada tanggal tersebut; akhir pekan dan hari libur nasional tidak diperhitungkan otomatis.
 
+Di bagian **Kelola Akun User**, admin dapat menjadikan akun user sebagai admin. Akun yang dipromosikan harus login kembali; akun admin yang sudah dipromosikan ditampilkan sebagai admin dan tidak dapat diubah/dihapus dari daftar user.
+
 ## 2. Hubungkan repository dengan Vercel
 
 1. Impor repository GitHub `Ghaazy/Absensi_Magang_KAI` ke Vercel.
