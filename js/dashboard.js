@@ -1929,7 +1929,7 @@ if (btnBukaKamera) {
 
                 try {
                     if (button.hasAttribute("data-save-user")) {
-                        const row = button.closest("tr");
+                        const row = button.closest("[data-user-row]");
                         const emailField =
                             row.querySelector('[data-user-field="email"]');
                         if (!emailField.checkValidity()) {
@@ -2292,52 +2292,64 @@ if (btnBukaKamera) {
             }
 
             const rows = users.map((user) => `
-                <tr>
-                    <td>${this.escape(user.nim)}</td>
-                    <td><input data-user-field="nama" aria-label="Nama ${this.escape(user.nim)}" value="${this.escape(user.nama)}" required></td>
-                    <td><input data-user-field="email" type="email" aria-label="Email ${this.escape(user.nim)}" value="${this.escape(user.email || "")}"></td>
-                    <td><input data-user-field="divisi" aria-label="Divisi ${this.escape(user.nim)}" value="${this.escape(user.divisi || "")}"></td>
-                    <td>${this.escape(user.password || "****")}</td>
-                    <td>${this.escape(user.tanggalDaftar || "Belum tercatat")}</td>
-                    <td>
-                        <div class="admin-user-actions">
-                            <button
-                                class="btn-primary"
-                                type="button"
-                                data-save-user="${this.escape(user.nim)}"
-                            >Simpan</button>
+                <article class="admin-user-row" data-user-row>
+                    <div class="admin-user-row-header">
+                        <div>
+                            <h4>${this.escape(user.nama)}</h4>
+                            <p>NIM: <strong>${this.escape(user.nim)}</strong></p>
+                        </div>
+                        <p class="admin-user-registered">
+                            Terdaftar: ${this.escape(
+                                this.formatAdminRegistrationDate(user.tanggalDaftar)
+                            )}
+                        </p>
+                    </div>
+                    <div class="admin-user-fields">
+                        <label>
+                            Nama
+                            <input data-user-field="nama"
+                                aria-label="Nama ${this.escape(user.nim)}"
+                                value="${this.escape(user.nama)}" required>
+                        </label>
+                        <label>
+                            Email
+                            <input data-user-field="email" type="email"
+                                aria-label="Email ${this.escape(user.nim)}"
+                                value="${this.escape(user.email || "")}">
+                        </label>
+                        <label>
+                            Divisi
+                            <input data-user-field="divisi"
+                                aria-label="Divisi ${this.escape(user.nim)}"
+                                value="${this.escape(user.divisi || "")}">
+                        </label>
+                        <div class="admin-user-password">
+                            <span>Password</span>
+                            <strong>${this.escape(user.password || "****")}</strong>
+                        </div>
+                    </div>
+                    <div class="admin-user-actions admin-account-actions">
+                        <button
+                            class="btn-primary"
+                            type="button"
+                            data-save-user="${this.escape(user.nim)}"
+                        >Simpan</button>
                         <button
                             class="btn-secondary admin-reset-password"
                             type="button"
                             data-reset-user="${this.escape(user.nim)}"
                         >Reset sandi</button>
-                            <button
-                                class="btn-danger"
-                                type="button"
-                                data-delete-user="${this.escape(user.nim)}"
-                            >Hapus</button>
-                        </div>
-                    </td>
-                </tr>
+                        <button
+                            class="btn-danger"
+                            type="button"
+                            data-delete-user="${this.escape(user.nim)}"
+                        >Hapus</button>
+                    </div>
+                </article>
             `).join("");
 
             container.innerHTML = `
-                <div class="table-wrapper">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>NIM</th>
-                                <th>Nama</th>
-                                <th>Email</th>
-                                <th>Divisi</th>
-                                <th>Password</th>
-                                <th>Tanggal Daftar</th>
-                                <th>Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>${rows}</tbody>
-                    </table>
-                </div>
+                <div class="admin-users-list">${rows}</div>
             `;
         } catch (error) {
             container.innerHTML = `
@@ -2346,6 +2358,21 @@ if (btnBukaKamera) {
                 )}</p>
             `;
         }
+    },
+
+    formatAdminRegistrationDate: function (value) {
+        if (!value) {
+            return "Belum tercatat";
+        }
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
+        return new Intl.DateTimeFormat("id-ID", {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: "Asia/Jakarta"
+        }).format(date);
     },
 
     getAdminApiErrorMessage: function (error, fallback) {

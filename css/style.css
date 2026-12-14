@@ -532,6 +532,7 @@ button {
     align-items: center;
     justify-content: center;
     min-height: 42px;
+    width: auto;
     padding: 10px 16px;
     border-radius: 8px;
     color: #ffffff;
@@ -560,16 +561,79 @@ button {
 }
 
 .admin-user-management .admin-reset-password {
-    white-space: nowrap;
+    white-space: normal;
 }
 
-.admin-user-management td input {
+.admin-users-list {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.admin-user-row {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.admin-user-row-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.admin-user-row-header h4 {
+    margin: 0 0 4px;
+    color: #1e293b;
+}
+
+.admin-user-row-header p,
+.admin-user-registered {
+    color: #64748b;
+    font-size: 0.9rem;
+}
+
+.admin-user-registered {
+    text-align: right;
+}
+
+.admin-user-fields {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    align-items: end;
+}
+
+.admin-user-fields label,
+.admin-user-password {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    color: #475569;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.admin-user-fields input {
     width: 100%;
-    min-width: 130px;
+    min-width: 0;
+    min-height: 42px;
     padding: 8px;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     font: inherit;
+}
+
+.admin-user-password strong {
+    display: flex;
+    align-items: center;
+    min-height: 42px;
+    color: #334155;
+    letter-spacing: 0.08em;
 }
 
 .admin-user-actions {
@@ -580,6 +644,26 @@ button {
 
 .admin-user-actions button {
     white-space: nowrap;
+}
+
+.admin-account-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.admin-account-actions button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    font-family: inherit;
+    line-height: 1.2;
+    white-space: normal;
 }
 
 .btn-danger {
@@ -778,12 +862,6 @@ button {
     margin: 12px 0;
 }
 
-.admin-user-management td,
-.admin-user-management th {
-    min-width: 110px;
-}
-
-
 .admin-qr-controls button {
 
     width: 100%;
@@ -794,6 +872,15 @@ button {
 
 
 @media (max-width: 480px) {
+
+    .admin-user-row-header {
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .admin-user-registered {
+        text-align: left;
+    }
 
     .admin-qr-controls {
 
@@ -822,6 +909,16 @@ button {
         top: 0;
     }
 
+}
+
+@media (max-width: 600px) {
+    .admin-user-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-account-actions {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media print {
