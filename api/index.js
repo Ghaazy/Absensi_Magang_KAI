@@ -910,6 +910,52 @@ async function getHistory(body, allUsers) {
     };
 }
 
+function getRegistrationDate(value) {
+    const registrationValue = String(value || "");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(registrationValue)) {
+        return registrationValue;
+    }
+    if (!registrationValue || Number.isNaN(Date.parse(registrationValue))) {
+        return "";
+    }
+    return new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Jakarta",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).format(new Date(registrationValue));
+}
+
+function getDailyAttendanceStatus(user, date, isWorkday, attendanceRow) {
+    const registrationDate = getRegistrationDate(user.tanggal_daftar);
+    if (registrationDate && date < registrationDate) {
+        return "Belum terdaftar";
+    }
+    if (!isWorkday) {
+        return "Libur";
+    }
+    if (!attendanceRow) {
+        return "Alpha";
+    }
+
+    const storedStatus = String(attendanceRow.status || "")
+        .trim()
+        .toLowerCase();
+    if (storedStatus === "izin") {
+        return "Izin";
+    }
+    if (storedStatus === "sakit") {
+        return "Sakit";
+    }
+    if (storedStatus === "alpha" || storedStatus === "alpa") {
+        return "Alpha";
+    }
+    if (storedStatus === "hadir" || attendanceRow.jam_masuk) {
+        return "Hadir";
+    }
+    return "Alpha";
+}
+
 async function getDailyAttendanceSummary(body) {
     await requireAdmin(body);
     const date = String(body.date || getWibToday()).trim();
@@ -944,42 +990,12 @@ async function getDailyAttendanceSummary(body) {
     );
     const records = users.map((user) => {
         const attendanceRow = attendanceByNim.get(user.nim);
-        const registrationValue = String(user.tanggal_daftar || "");
-        let registrationDate = "";
-        if (/^\d{4}-\d{2}-\d{2}$/.test(registrationValue)) {
-            registrationDate = registrationValue;
-        } else if (registrationValue && !Number.isNaN(Date.parse(registrationValue))) {
-            registrationDate = new Intl.DateTimeFormat("sv-SE", {
-                timeZone: "Asia/Jakarta",
-                year: "numeric",
-                month: "2-digit",
-                day: "2-digit"
-            }).format(new Date(registrationValue));
-        }
-        let status;
-
-        if (registrationDate && date < registrationDate) {
-            status = "Belum terdaftar";
-        } else if (!isWorkday) {
-            status = "Libur";
-        } else if (!attendanceRow) {
-            status = "Alpha";
-        } else {
-            const storedStatus = String(attendanceRow.status || "")
-                .trim()
-                .toLowerCase();
-            if (storedStatus === "izin") {
-                status = "Izin";
-            } else if (storedStatus === "sakit") {
-                status = "Sakit";
-            } else if (storedStatus === "alpha" || storedStatus === "alpa") {
-                status = "Alpha";
-            } else if (storedStatus === "hadir" || attendanceRow.jam_masuk) {
-                status = "Hadir";
-            } else {
-                status = "Alpha";
-            }
-        }
+        const status = getDailyAttendanceStatus(
+            user,
+            date,
+            isWorkday,
+            attendanceRow
+        );
 
         return {
             nim: user.nim,
@@ -1008,6 +1024,104 @@ async function getDailyAttendanceSummary(body) {
         status: true,
         date,
         isWorkday,
+        summary,
+        records
+    };
+}
+
+async function getMonthlyAttendanceReport(body) {
+    await requireAdmin(body);
+    const month = String(body.month || "").trim();
+    const parsedMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+        ? new Date(month + "-01T00:00:00Z")
+        : null;
+    const today = getWibToday();
+    if (
+        !parsedMonth ||
+        !Number.isFinite(parsedMonth.getTime()) ||
+        parsedMonth.toISOString().slice(0, 7) !== month ||
+        month > today.slice(0, 7)
+    ) {
+        throw apiError("Pilih bulan yang valid, bulan ini atau sebelumnya.");
+    }
+
+    const year = parsedMonth.getUTCFullYear();
+    const monthIndex = parsedMonth.getUTCMonth();
+    const startDate = month + "-01";
+    const nextMonthStart = new Date(
+        Date.UTC(year, monthIndex + 1, 1)
+    ).toISOString().slice(0, 10);
+    const lastDate = month === today.slice(0, 7)
+        ? today
+        : new Date(Date.parse(nextMonthStart + "T00:00:00Z") - 86400000)
+            .toISOString()
+            .slice(0, 10);
+    const [users, attendance] = await Promise.all([
+        selectAllRows("users", {
+            select: "nim,nama,divisi,tanggal_daftar",
+            role: "eq.user",
+            order: "nama.asc"
+        }),
+        selectAllRows("attendance", {
+            select: "nim,nama,tanggal,jam_masuk,jam_pulang,status",
+            tanggal: "gte." + startDate,
+            and: "(tanggal.lt." + nextMonthStart + ")"
+        })
+    ]);
+
+    const attendanceByNimDate = new Map(
+        attendance.map((row) => [`${row.nim}:${row.tanggal}`, row])
+    );
+    const records = [];
+    for (
+        let currentDate = new Date(startDate + "T00:00:00Z");
+        currentDate.toISOString().slice(0, 10) <= lastDate;
+        currentDate.setUTCDate(currentDate.getUTCDate() + 1)
+    ) {
+        const date = currentDate.toISOString().slice(0, 10);
+        const weekday = currentDate.getUTCDay();
+        const isWorkday = weekday >= 1 && weekday <= 5;
+        if (!isWorkday) continue;
+
+        users.forEach((user) => {
+            const registrationDate = getRegistrationDate(user.tanggal_daftar);
+            if (registrationDate && date < registrationDate) return;
+
+            const attendanceRow =
+                attendanceByNimDate.get(`${user.nim}:${date}`) || null;
+            records.push({
+                nim: user.nim,
+                nama: user.nama,
+                divisi: user.divisi || "",
+                tanggal: date,
+                jamMasuk: attendanceRow && attendanceRow.jam_masuk || "",
+                jamPulang: attendanceRow && attendanceRow.jam_pulang || "",
+                status: getDailyAttendanceStatus(
+                    user,
+                    date,
+                    isWorkday,
+                    attendanceRow
+                )
+            });
+        });
+    }
+
+    const summary = {
+        Hadir: 0,
+        Izin: 0,
+        Sakit: 0,
+        Alpha: 0
+    };
+    records.forEach((record) => {
+        if (Object.prototype.hasOwnProperty.call(summary, record.status)) {
+            summary[record.status] += 1;
+        }
+    });
+
+    return {
+        status: true,
+        month,
+        through: lastDate,
         summary,
         records
     };
@@ -1052,6 +1166,8 @@ async function route(body) {
             return getHistory(body, true);
         case "riwayat_harian":
             return getDailyAttendanceSummary(body);
+        case "laporan_bulanan":
+            return getMonthlyAttendanceReport(body);
         default:
             throw apiError("Aksi tidak dikenali.");
     }

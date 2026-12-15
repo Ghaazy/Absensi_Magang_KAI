@@ -1704,6 +1704,10 @@ if (btnBukaKamera) {
                                                 <option value="Libur">Libur</option>
                                                 <option value="Belum terdaftar">Belum terdaftar</option>
                                             </select>
+                                            <button id="btnOpenMonthlyReport" class="btn-secondary admin-home-link admin-export-report-button"
+                                                type="button" aria-haspopup="dialog">
+                                                Export laporan (PDF)
+                                            </button>
                                             <button class="btn-secondary admin-home-link" type="button" data-admin-view="attendance">Lihat semua</button>
                                         </div>
                                     </div>
@@ -1887,6 +1891,38 @@ if (btnBukaKamera) {
                             </div>
                         </div>
                     </div>
+                    <div id="adminMonthlyReportDialog" class="admin-modal hidden" role="dialog"
+                        aria-modal="true" aria-labelledby="adminMonthlyReportTitle">
+                        <form id="adminMonthlyReportForm" class="admin-modal-card">
+                            <div class="admin-modal-header">
+                                <div>
+                                    <h3 id="adminMonthlyReportTitle">Export Laporan Kehadiran</h3>
+                                    <p>Atur cakupan laporan untuk pembimbing.</p>
+                                </div>
+                                <button class="admin-modal-close" type="button"
+                                    data-close-monthly-report aria-label="Tutup">×</button>
+                            </div>
+                            <div class="admin-report-filters">
+                                <label for="adminReportMonth">Bulan laporan</label>
+                                <input id="adminReportMonth" name="month" type="month" required>
+                                <label for="adminReportDivision">Divisi</label>
+                                <select id="adminReportDivision" name="division">
+                                    <option value="">Semua divisi</option>
+                                </select>
+                                <label for="adminReportPerson">Peserta</label>
+                                <select id="adminReportPerson" name="nim">
+                                    <option value="">Semua peserta</option>
+                                </select>
+                                <p class="admin-report-help">Laporan mencakup hari kerja Senin-Jumat; hari libur nasional belum dikecualikan. Pada dialog cetak, pilih "Save as PDF" atau "Simpan sebagai PDF".</p>
+                                <p id="adminReportMessage" class="message" role="status"></p>
+                            </div>
+                            <div class="admin-modal-actions">
+                                <button class="btn-secondary" type="button" data-close-monthly-report>Batal</button>
+                                <button id="btnGenerateMonthlyReport" class="btn-primary" type="submit">Export PDF</button>
+                            </div>
+                        </form>
+                    </div>
+                    <section id="adminMonthlyReportPrint" class="hidden" aria-hidden="true"></section>
                 </main>
             </div>
         `;
@@ -1896,6 +1932,15 @@ if (btnBukaKamera) {
         if (homeDateLine) {
             homeDateLine.textContent =
                 `Halo Admin Magang KAI · ${this.formatAdminHomeDate(new Date())}`;
+        }
+        const reportMonth =
+            document.getElementById("adminReportMonth");
+        if (reportMonth) {
+            const currentMonth = new Date(Date.now() + QR_WIB_OFFSET)
+                .toISOString()
+                .slice(0, 7);
+            reportMonth.value = currentMonth;
+            reportMonth.max = currentMonth;
         }
 
         const adminNavigation =
@@ -1994,6 +2039,39 @@ if (btnBukaKamera) {
             });
         }
 
+        const reportDialog =
+            document.getElementById("adminMonthlyReportDialog");
+        const openReportButton =
+            document.getElementById("btnOpenMonthlyReport");
+        if (openReportButton && reportDialog) {
+            openReportButton.addEventListener("click", () => {
+                const message =
+                    document.getElementById("adminReportMessage");
+                message.textContent = "";
+                message.classList.remove("error", "success");
+                reportDialog.classList.remove("hidden");
+                document.getElementById("adminReportMonth").focus();
+            });
+        }
+        if (reportDialog) {
+            reportDialog.addEventListener("click", (event) => {
+                if (
+                    event.target === reportDialog ||
+                    event.target.closest("[data-close-monthly-report]")
+                ) {
+                    reportDialog.classList.add("hidden");
+                }
+            });
+        }
+        const reportForm =
+            document.getElementById("adminMonthlyReportForm");
+        if (reportForm) {
+            reportForm.addEventListener("submit", (event) => {
+                event.preventDefault();
+                this.exportAdminMonthlyReport();
+            });
+        }
+
 
         const btnRefresh =
             document.getElementById(
@@ -2052,6 +2130,14 @@ if (btnBukaKamera) {
             document.getElementById("adminUserDivisionFilter");
         if (userDivisionFilter) {
             userDivisionFilter.addEventListener("change", () => this.renderAdminUsers());
+        }
+        const reportDivisionFilter =
+            document.getElementById("adminReportDivision");
+        if (reportDivisionFilter) {
+            reportDivisionFilter.addEventListener(
+                "change",
+                () => this.updateAdminReportFilters()
+            );
         }
 
         const leaveRefresh =
@@ -2712,6 +2798,222 @@ if (btnBukaKamera) {
         }).format(date);
     },
 
+    updateAdminReportFilters: function () {
+        const divisionFilter =
+            document.getElementById("adminReportDivision");
+        const personFilter =
+            document.getElementById("adminReportPerson");
+        if (!divisionFilter || !personFilter) return;
+
+        const selectedDivision = divisionFilter.value;
+        const selectedPerson = personFilter.value;
+        const participants = this.adminUsersData.filter(
+            (user) => user.role !== "admin"
+        );
+        const divisions = Array.from(new Set(
+            participants.map((user) => String(user.divisi || "").trim())
+                .filter(Boolean)
+        )).sort((first, second) => first.localeCompare(second, "id"));
+        divisionFilter.innerHTML = `
+            <option value="">Semua divisi</option>
+            ${divisions.map((division) =>
+                `<option value="${this.escape(division)}">${this.escape(division)}</option>`
+            ).join("")}
+        `;
+        if (divisions.includes(selectedDivision)) {
+            divisionFilter.value = selectedDivision;
+        }
+
+        const filteredParticipants = participants
+            .filter((user) =>
+                !divisionFilter.value ||
+                String(user.divisi || "").trim() === divisionFilter.value
+            )
+            .sort((first, second) =>
+                String(first.nama || "").localeCompare(String(second.nama || ""), "id")
+            );
+        personFilter.innerHTML = `
+            <option value="">Semua peserta</option>
+            ${filteredParticipants.map((user) =>
+                `<option value="${this.escape(user.nim)}">${this.escape(user.nama)} (${this.escape(user.nim)})</option>`
+            ).join("")}
+        `;
+        if (filteredParticipants.some((user) => user.nim === selectedPerson)) {
+            personFilter.value = selectedPerson;
+        }
+    },
+
+    exportAdminMonthlyReport: async function () {
+        const form =
+            document.getElementById("adminMonthlyReportForm");
+        const dialog =
+            document.getElementById("adminMonthlyReportDialog");
+        const monthInput =
+            document.getElementById("adminReportMonth");
+        const divisionFilter =
+            document.getElementById("adminReportDivision");
+        const personFilter =
+            document.getElementById("adminReportPerson");
+        const button =
+            document.getElementById("btnGenerateMonthlyReport");
+        const message =
+            document.getElementById("adminReportMessage");
+        if (!form || !dialog || !monthInput || !divisionFilter || !personFilter || !button || !message) {
+            throw new Error("Form ekspor laporan tidak tersedia.");
+        }
+        if (!form.reportValidity()) return;
+
+        message.textContent = "Menyiapkan data laporan...";
+        message.classList.remove("error", "success");
+        button.disabled = true;
+
+        try {
+            const result = await apiRequest("laporan_bulanan", {
+                month: monthInput.value
+            });
+            if (!result || !result.status || !Array.isArray(result.records)) {
+                throw new Error(
+                    result && result.message
+                        ? result.message
+                        : "Data laporan bulanan tidak dapat dimuat."
+                );
+            }
+
+            const selectedDivision = divisionFilter.value;
+            const selectedPerson = personFilter.value;
+            const records = result.records.filter((record) =>
+                (!selectedDivision || record.divisi === selectedDivision) &&
+                (!selectedPerson || record.nim === selectedPerson)
+            );
+            if (!records.length) {
+                message.textContent =
+                    "Tidak ada data kehadiran untuk pilihan filter ini.";
+                message.classList.add("error");
+                return;
+            }
+
+            const summary = {
+                Hadir: 0,
+                Izin: 0,
+                Sakit: 0,
+                Alpha: 0
+            };
+            records.forEach((record) => {
+                if (Object.prototype.hasOwnProperty.call(summary, record.status)) {
+                    summary[record.status] += 1;
+                }
+            });
+            const report = {
+                month: result.month,
+                through: result.through,
+                division: divisionFilter.selectedOptions[0].textContent,
+                person: personFilter.selectedOptions[0].textContent,
+                summary: summary,
+                participantCount: new Set(records.map((record) => record.nim)).size,
+                records: records
+            };
+
+            const printContainer =
+                document.getElementById("adminMonthlyReportPrint");
+            if (!printContainer) {
+                throw new Error("Area cetak laporan tidak tersedia.");
+            }
+            printContainer.innerHTML =
+                this.renderAdminMonthlyReportPrint(report);
+            printContainer.classList.remove("hidden");
+            dialog.classList.add("hidden");
+            const originalTitle = document.title;
+            const filenameParts = [
+                "Laporan-Absensi-Magang",
+                report.month,
+                selectedDivision || "Semua-Divisi",
+                selectedPerson || "Semua-Peserta"
+            ];
+            document.title = filenameParts.join("-");
+            document.body.classList.add("printing-admin-monthly-report");
+            try {
+                window.print();
+            } finally {
+                document.body.classList.remove("printing-admin-monthly-report");
+                printContainer.classList.add("hidden");
+                document.title = originalTitle;
+            }
+
+            dialog.classList.remove("hidden");
+            message.textContent =
+                "Ekspor selesai. Pilih Save as PDF pada dialog cetak untuk menyimpan berkas.";
+            message.classList.add("success");
+        } catch (error) {
+            message.textContent =
+                this.getAdminApiErrorMessage(
+                    error,
+                    "Laporan PDF gagal dibuat."
+                );
+            message.classList.add("error");
+            dialog.classList.remove("hidden");
+        } finally {
+            button.disabled = false;
+        }
+    },
+
+    renderAdminMonthlyReportPrint: function (report) {
+        const monthDate = new Date(`${report.month}-01T00:00:00Z`);
+        const monthLabel = new Intl.DateTimeFormat("id-ID", {
+            month: "long",
+            year: "numeric",
+            timeZone: "Asia/Jakarta"
+        }).format(monthDate);
+        const rows = report.records.map((record) => `
+            <tr>
+                <td>${this.escape(this.formatAdminDate(record.tanggal))}</td>
+                <td>${this.escape(record.nim)}</td>
+                <td>${this.escape(record.nama)}</td>
+                <td>${this.escape(record.divisi || "-")}</td>
+                <td>${this.escape(record.jamMasuk || "-")}</td>
+                <td>${this.escape(record.jamPulang || "-")}</td>
+                <td>${this.escape(record.status)}</td>
+            </tr>
+        `).join("");
+        return `
+            <header class="admin-report-print-header">
+                <h1>Laporan Kehadiran Mahasiswa Magang</h1>
+                <p>PT KAI Divre II Sumbar</p>
+                <div class="admin-report-print-meta">
+                    <span><strong>Periode:</strong> ${this.escape(monthLabel)} (s.d. ${this.escape(this.formatAdminDate(report.through))})</span>
+                    <span><strong>Divisi:</strong> ${this.escape(report.division)}</span>
+                    <span><strong>Peserta:</strong> ${this.escape(report.person)}</span>
+                    <span><strong>Dicetak:</strong> ${this.escape(this.formatAdminHomeDate(new Date()))}</span>
+                </div>
+            </header>
+            <div class="admin-report-print-summary">
+                <span>Peserta: <strong>${report.participantCount}</strong></span>
+                <span>Hadir: <strong>${report.summary.Hadir}</strong></span>
+                <span>Izin: <strong>${report.summary.Izin}</strong></span>
+                <span>Sakit: <strong>${report.summary.Sakit}</strong></span>
+                <span>Alpha: <strong>${report.summary.Alpha}</strong></span>
+            </div>
+            <table class="admin-report-print-table">
+                <thead>
+                    <tr>
+                        <th>Tanggal</th>
+                        <th>NIM</th>
+                        <th>Nama</th>
+                        <th>Divisi</th>
+                        <th>Masuk</th>
+                        <th>Pulang</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+            <p class="admin-report-print-note">Alpha dihitung pada hari kerja Senin-Jumat. Hari libur nasional belum dikecualikan dari perhitungan.</p>
+            <footer class="admin-report-signatures">
+                <div><span>Mengetahui,</span><strong>Pembimbing</strong><i></i><span>Nama dan tanda tangan</span></div>
+                <div><span>Disusun oleh,</span><strong>Admin Magang KAI</strong><i></i><span>Nama dan tanda tangan</span></div>
+            </footer>
+        `;
+    },
+
     loadAdminLeaveRequests: async function () {
         const container =
             document.getElementById("adminLeaveRequests");
@@ -2886,6 +3188,7 @@ if (btnBukaKamera) {
                 }
             }
 
+            this.updateAdminReportFilters();
             this.renderAdminUsers();
             this.renderAdminHomeParticipants();
             this.renderAdminHomeStats();
