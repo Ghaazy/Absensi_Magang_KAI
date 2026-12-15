@@ -16,6 +16,8 @@ const Dashboard = {
     adminDailyAttendanceData: null,
     adminUser: null,
     adminUsersData: [],
+    adminUsersLoaded: false,
+    adminLeaveRequestsData: [],
     lastAdminHistorySlot: null,
 
     getSlot: function (now = Date.now()) {
@@ -1551,12 +1553,17 @@ if (btnBukaKamera) {
         }
     },
 
-    openLeaveEvidence: async function (id, button) {
+    openLeaveEvidence: async function (id, button, messageTargetId) {
         const message = document.getElementById(
-            Auth.getUser() && Auth.getUser().role === "admin"
-                ? "adminLeaveMessage"
-                : "leaveRequestMessage"
+            messageTargetId ||
+                (Auth.getUser() && Auth.getUser().role === "admin"
+                    ? "adminLeaveMessage"
+                    : "leaveRequestMessage")
         );
+        if (message) {
+            message.textContent = "";
+            message.classList.remove("error", "success");
+        }
         const evidenceWindow = window.open("about:blank", "_blank");
         if (!evidenceWindow) {
             if (message) {
@@ -1639,40 +1646,119 @@ if (btnBukaKamera) {
 
                 <main class="admin-main">
                     <section id="adminHome" class="admin-view-panel">
-                        <div class="admin-page-heading">
+                        <div class="admin-home-toolbar">
                             <div>
                                 <h2>Beranda</h2>
-                                <p>Selamat datang, <strong>${this.escape(admin.nama)}</strong></p>
+                                <p id="adminHomeDateLine"></p>
+                            </div>
+                            <div class="admin-home-tools">
+                                <label class="admin-global-search">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                                    <input id="adminDashboardSearch" type="search"
+                                        placeholder="Cari nama atau NIM..." autocomplete="off"
+                                        aria-label="Cari peserta berdasarkan nama atau NIM">
+                                </label>
+                                <button id="btnAdminShowQr" class="btn-primary admin-show-qr" type="button">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2M14 20h2M19 19v2M21 21h-2"/></svg>
+                                    Tampilkan QR
+                                </button>
                             </div>
                         </div>
-                        <div class="admin-card">
-                            <div class="admin-stat">
-                                <div>
-                                    <strong id="adminTotal">-</strong>
-                                    <span>Absensi Periode QR Aktif</span>
-                                </div>
+
+                        <div class="admin-home-stats">
+                            <article class="admin-home-stat stat-total">
+                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+                                <div><strong id="adminTotal">-</strong><span>Total Magang</span></div>
+                            </article>
+                            <article class="admin-home-stat stat-present">
+                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+                                <div><strong id="adminTodayPresent">-</strong><span>Hadir Hari Ini</span></div>
+                            </article>
+                            <article class="admin-home-stat stat-leave">
+                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg></span>
+                                <div><strong id="adminTodayLeave">-</strong><span>Izin / Sakit</span></div>
+                            </article>
+                            <article class="admin-home-stat stat-absent">
+                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+                                <div><strong id="adminTodayAbsent">-</strong><span>Belum Absen / Alpha</span></div>
+                            </article>
+                        </div>
+
+                        <div class="admin-home-grid">
+                            <div class="admin-home-primary">
+                                <section class="admin-home-card">
+                                    <div class="admin-home-card-heading">
+                                        <div>
+                                            <h3>Kehadiran Hari Ini</h3>
+                                            <p id="adminHomeAttendanceNote">Hadir, Izin, Sakit, Alpha, dan status lainnya.</p>
+                                        </div>
+                                        <div class="admin-home-card-actions">
+                                            <select id="adminHomeAttendanceStatusFilter" aria-label="Filter status kehadiran">
+                                                <option value="Semua">Semua status</option>
+                                                <option value="Hadir">Hadir</option>
+                                                <option value="Izin">Izin</option>
+                                                <option value="Sakit">Sakit</option>
+                                                <option value="Alpha">Alpha</option>
+                                                <option value="Libur">Libur</option>
+                                                <option value="Belum terdaftar">Belum terdaftar</option>
+                                            </select>
+                                            <button class="btn-secondary admin-home-link" type="button" data-admin-view="attendance">Lihat semua</button>
+                                        </div>
+                                    </div>
+                                    <div id="adminHomeDailyAttendanceTable">Memuat kehadiran hari ini...</div>
+                                </section>
+
+                                <section class="admin-home-card">
+                                    <div class="admin-home-card-heading">
+                                        <div>
+                                            <h3>Data Peserta</h3>
+                                            <p>Ringkasan peserta magang terdaftar.</p>
+                                        </div>
+                                        <button class="btn-secondary admin-home-link" type="button" data-admin-view="participants">Lihat semua</button>
+                                    </div>
+                                    <div id="adminHomeParticipants">Memuat peserta...</div>
+                                </section>
                             </div>
-                            <h3 class="admin-home-title">QR Absensi</h3>
-                            <div class="admin-qr-controls">
-                                <button id="btnShowQrMasuk" class="btn-primary" type="button">Tampilkan QR Masuk</button>
-                                <button id="btnShowQrPulang" class="btn-success" type="button">Tampilkan QR Pulang</button>
-                            </div>
-                            <div class="admin-qr-grid">
-                                <div id="adminQrCardMasuk" class="admin-qr-card qr-masuk hidden">
-                                    <h3>QR Absen Masuk</h3>
-                                    <div id="adminQrMasuk" class="qr-box"></div>
-                                    <p>Scan untuk absen masuk.</p>
-                                    <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
-                                    <p>Berganti dalam: <span class="qr-countdown"></span></p>
-                                </div>
-                                <div id="adminQrCardPulang" class="admin-qr-card qr-pulang hidden">
-                                    <h3>QR Absen Pulang</h3>
-                                    <div id="adminQrPulang" class="qr-box"></div>
-                                    <p>Scan untuk absen pulang.</p>
-                                    <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
-                                    <p>Berganti dalam: <span class="qr-countdown"></span></p>
-                                </div>
-                            </div>
+
+                            <aside class="admin-home-secondary">
+                                <section id="adminHomeQrCard" class="admin-home-card admin-home-qr-card">
+                                    <div class="admin-home-card-heading">
+                                        <h3>Periode QR</h3>
+                                        <span id="adminQrStatus" class="admin-qr-status is-loading">Memuat...</span>
+                                    </div>
+                                    <p id="adminHomeQrMessage" class="admin-home-qr-message">QR absensi untuk hari ini.</p>
+                                    <div class="admin-qr-controls">
+                                        <button id="btnShowQrMasuk" class="btn-primary" type="button">Tampilkan QR Masuk</button>
+                                        <button id="btnShowQrPulang" class="btn-success" type="button">Tampilkan QR Pulang</button>
+                                    </div>
+                                    <div class="admin-qr-grid">
+                                        <div id="adminQrCardMasuk" class="admin-qr-card qr-masuk hidden">
+                                            <h4>QR Absen Masuk</h4>
+                                            <div id="adminQrMasuk" class="qr-box"></div>
+                                            <p>Scan untuk absen masuk.</p>
+                                            <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
+                                            <p>Berganti dalam: <span class="qr-countdown"></span></p>
+                                        </div>
+                                        <div id="adminQrCardPulang" class="admin-qr-card qr-pulang hidden">
+                                            <h4>QR Absen Pulang</h4>
+                                            <div id="adminQrPulang" class="qr-box"></div>
+                                            <p>Scan untuk absen pulang.</p>
+                                            <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
+                                            <p>Berganti dalam: <span class="qr-countdown"></span></p>
+                                        </div>
+                                    </div>
+                                    <p class="admin-home-period-count">Absensi periode aktif: <strong id="adminPeriodAttendanceTotal">-</strong></p>
+                                </section>
+
+                                <section class="admin-home-card">
+                                    <div class="admin-home-card-heading">
+                                        <h3>Pengajuan Izin Terbaru</h3>
+                                        <button class="admin-home-text-link" type="button" data-admin-view="leave">Semua</button>
+                                    </div>
+                                    <p id="adminHomeLeaveMessage" class="message" role="status"></p>
+                                    <div id="adminRecentLeaveRequests">Memuat pengajuan izin...</div>
+                                </section>
+                            </aside>
                         </div>
                     </section>
 
@@ -1703,7 +1789,6 @@ if (btnBukaKamera) {
                                     </select>
                                 </label>
                             </div>
-                            <div id="adminResetResult" class="message" role="status"></div>
                             <div id="adminUsers">Memuat akun user...</div>
                         </section>
                     </section>
@@ -1733,6 +1818,8 @@ if (btnBukaKamera) {
                                     <option value="Izin">Izin</option>
                                     <option value="Sakit">Sakit</option>
                                     <option value="Alpha">Alpha</option>
+                                    <option value="Libur">Libur</option>
+                                    <option value="Belum terdaftar">Belum terdaftar</option>
                                 </select>
                             </div>
                             <p id="adminDailyAttendanceMessage" class="admin-history-note" role="status"></p>
@@ -1767,36 +1854,141 @@ if (btnBukaKamera) {
                             <div id="adminLeaveRequests">Memuat pengajuan izin...</div>
                         </section>
                     </section>
+                    <div id="adminUserEditModal" class="admin-modal hidden" role="dialog"
+                        aria-modal="true" aria-labelledby="adminUserEditTitle" data-user-row>
+                        <div class="admin-modal-card">
+                            <div class="admin-modal-header">
+                                <div>
+                                    <h3 id="adminUserEditTitle">Edit Peserta</h3>
+                                    <p>NIM: <strong data-user-modal-nim></strong></p>
+                                </div>
+                                <button class="admin-modal-close" type="button"
+                                    data-close-user-modal aria-label="Tutup">×</button>
+                            </div>
+                            <div class="admin-user-fields admin-user-edit-fields">
+                                <label>Nama
+                                    <input data-user-field="nama" required>
+                                </label>
+                                <label>Email
+                                    <input data-user-field="email" type="email">
+                                </label>
+                                <label>Divisi
+                                    <input data-user-field="divisi">
+                                </label>
+                            </div>
+                            <div id="adminModalActionMessage" class="message" role="status"></div>
+                            <div class="admin-modal-actions">
+                                <button class="btn-primary" type="button" data-save-user="">Simpan</button>
+                                <button class="btn-secondary admin-reset-password" type="button" data-reset-user="">Reset sandi</button>
+                                <button class="btn-danger" type="button" data-delete-user="">Hapus</button>
+                                <button class="btn-promote" type="button" data-promote-user="">Jadikan admin</button>
+                            </div>
+                        </div>
+                    </div>
                 </main>
             </div>
         `;
 
+        const homeDateLine =
+            document.getElementById("adminHomeDateLine");
+        if (homeDateLine) {
+            homeDateLine.textContent =
+                `Halo, ${admin.nama} · ${this.formatAdminHomeDate(new Date())}`;
+        }
+
         const adminNavigation =
             content.querySelector(".admin-navigation");
+        const setAdminView = (view) => {
+            const panels = {
+                home: "adminHome",
+                participants: "adminParticipants",
+                attendance: "adminAttendancePanel",
+                leave: "adminLeaveManagement"
+            };
+            if (!panels[view]) return;
+
+            Object.keys(panels).forEach((key) => {
+                document.getElementById(panels[key])
+                    .classList.toggle("hidden", key !== view);
+            });
+            adminNavigation.querySelectorAll("[data-admin-view]").forEach((item) => {
+                const isActive = item.dataset.adminView === view;
+                item.classList.toggle("is-active", isActive);
+                if (isActive) {
+                    item.setAttribute("aria-current", "page");
+                } else {
+                    item.removeAttribute("aria-current");
+                }
+            });
+
+            if (view === "home") {
+                const dateInput = document.getElementById("adminAttendanceDate");
+                const today = new Date(Date.now() + QR_WIB_OFFSET)
+                    .toISOString()
+                    .slice(0, 10);
+                if (dateInput && dateInput.value !== today) {
+                    dateInput.value = today;
+                    this.loadAdminDailyAttendance();
+                }
+            }
+        };
+
         if (adminNavigation) {
             adminNavigation.addEventListener("click", (event) => {
                 const button = event.target.closest("[data-admin-view]");
-                if (!button) return;
-                const view = button.dataset.adminView;
-                const panels = {
-                    home: "adminHome",
-                    participants: "adminParticipants",
-                    attendance: "adminAttendancePanel",
-                    leave: "adminLeaveManagement"
-                };
-                Object.keys(panels).forEach((key) => {
-                    const panel = document.getElementById(panels[key]);
-                    panel.classList.toggle("hidden", key !== view);
-                });
-                adminNavigation.querySelectorAll("[data-admin-view]").forEach((item) => {
-                    const isActive = item === button;
-                    item.classList.toggle("is-active", isActive);
-                    if (isActive) {
-                        item.setAttribute("aria-current", "page");
-                    } else {
-                        item.removeAttribute("aria-current");
-                    }
-                });
+                if (button) setAdminView(button.dataset.adminView);
+            });
+        }
+
+        const adminMain =
+            content.querySelector(".admin-main");
+        if (adminMain) {
+            adminMain.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-admin-view]");
+                if (button) setAdminView(button.dataset.adminView);
+            });
+        }
+
+        const dashboardSearch =
+            document.getElementById("adminDashboardSearch");
+        if (dashboardSearch) {
+            dashboardSearch.addEventListener("input", () => {
+                this.setAdminDashboardSearch(dashboardSearch.value);
+            });
+        }
+
+        const showQr =
+            document.getElementById("btnAdminShowQr");
+        if (showQr) {
+            showQr.addEventListener("click", async () => {
+                const qrCard = document.getElementById("adminHomeQrCard");
+                if (qrCard) {
+                    qrCard.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+                await this.generateAdminQrCodes(this.activeQrMode || "MASUK");
+            });
+        }
+
+        const homeAttendanceStatus =
+            document.getElementById("adminHomeAttendanceStatusFilter");
+        if (homeAttendanceStatus) {
+            homeAttendanceStatus.addEventListener(
+                "change",
+                () => this.renderAdminDailyAttendance()
+            );
+        }
+
+        const recentLeaveRequests =
+            document.getElementById("adminRecentLeaveRequests");
+        if (recentLeaveRequests) {
+            recentLeaveRequests.addEventListener("click", async (event) => {
+                const button = event.target.closest("[data-admin-leave-evidence]");
+                if (!button || button.disabled) return;
+                await this.openLeaveEvidence(
+                    Number(button.dataset.adminLeaveEvidence),
+                    button,
+                    "adminHomeLeaveMessage"
+                );
             });
         }
 
@@ -1850,7 +2042,9 @@ if (btnBukaKamera) {
         const userSearch =
             document.getElementById("adminUserSearch");
         if (userSearch) {
-            userSearch.addEventListener("input", () => this.renderAdminUsers());
+            userSearch.addEventListener("input", () => {
+                this.setAdminDashboardSearch(userSearch.value);
+            });
         }
         const userDivisionFilter =
             document.getElementById("adminUserDivisionFilter");
@@ -1949,6 +2143,7 @@ if (btnBukaKamera) {
                     message.classList.add("success");
                     await this.loadAdminLeaveRequests();
                     await this.loadAdminHistory(admin);
+                    await this.loadAdminDailyAttendance();
                 } catch (error) {
                     message.textContent =
                         error.message || "Pengajuan izin gagal diproses.";
@@ -1961,12 +2156,12 @@ if (btnBukaKamera) {
         const adminUsers =
             document.getElementById("adminUsers");
 
-        if (adminUsers) {
-            adminUsers.addEventListener("click", async (event) => {
+        if (adminUsers && adminMain) {
+            adminMain.addEventListener("click", async (event) => {
                 const editButton = event.target.closest("[data-edit-user]");
                 if (editButton) {
                     const row = editButton.closest("[data-user-nim]");
-                    const modal = adminUsers.querySelector("#adminUserEditModal");
+                    const modal = adminMain.querySelector("#adminUserEditModal");
                     if (!row || !modal) return;
                     const nim = row.dataset.userNim;
                     const isAdmin = row.dataset.userRole === "admin";
@@ -1974,6 +2169,10 @@ if (btnBukaKamera) {
                     modal.querySelector('[data-user-field="email"]').value = row.dataset.userEmail;
                     modal.querySelector('[data-user-field="divisi"]').value = row.dataset.userDivisi;
                     modal.querySelector("[data-user-modal-nim]").textContent = nim;
+                    const actionMessage =
+                        modal.querySelector("#adminModalActionMessage");
+                    actionMessage.textContent = "";
+                    actionMessage.classList.remove("error", "success");
                     modal.querySelectorAll(
                         "[data-save-user], [data-reset-user], [data-delete-user], [data-promote-user]"
                     ).forEach((action) => {
@@ -1997,7 +2196,7 @@ if (btnBukaKamera) {
 
                 const closeButton = event.target.closest("[data-close-user-modal]");
                 if (closeButton) {
-                    adminUsers.querySelector("#adminUserEditModal").classList.add("hidden");
+                    adminMain.querySelector("#adminUserEditModal").classList.add("hidden");
                     return;
                 }
                 if (event.target.id === "adminUserEditModal") {
@@ -2020,7 +2219,7 @@ if (btnBukaKamera) {
                     button.dataset.promoteUser;
 
                 const resultContainer =
-                    document.getElementById("adminResetResult");
+                    adminMain.querySelector("#adminModalActionMessage");
                 resultContainer.classList.remove("error", "success");
                 button.disabled = true;
 
@@ -2043,6 +2242,12 @@ if (btnBukaKamera) {
                         resultContainer.textContent = result.message;
                         resultContainer.classList.add("success");
                         await this.loadAdminUsers();
+                        await this.loadAdminDailyAttendance();
+                        adminMain.querySelectorAll(
+                            "#adminUserEditModal [data-user-field], #adminUserEditModal .admin-modal-actions button"
+                        ).forEach((control) => {
+                            control.disabled = true;
+                        });
                         return;
                     }
 
@@ -2070,6 +2275,8 @@ if (btnBukaKamera) {
                         resultContainer.textContent = result.message;
                         resultContainer.classList.add("success");
                         await this.loadAdminUsers();
+                        await this.loadAdminDailyAttendance();
+                        button.disabled = false;
                         return;
                     }
 
@@ -2087,7 +2294,13 @@ if (btnBukaKamera) {
                         resultContainer.textContent = result.message;
                         resultContainer.classList.add("success");
                         await this.loadAdminUsers();
+                        await this.loadAdminDailyAttendance();
                         await this.loadAdminHistory(admin);
+                        adminMain.querySelectorAll(
+                            "#adminUserEditModal [data-user-field], #adminUserEditModal .admin-modal-actions button"
+                        ).forEach((control) => {
+                            control.disabled = true;
+                        });
                         return;
                     }
 
@@ -2122,6 +2335,7 @@ if (btnBukaKamera) {
                         <p>Salin dan sampaikan secara pribadi kepada user. Sandi ini hanya ditampilkan sekarang.</p>
                     `;
                     await this.loadAdminUsers();
+                    button.disabled = false;
                 } catch (error) {
                     resultContainer.textContent =
                         this.getAdminApiErrorMessage(error, "Aksi akun gagal.");
@@ -2238,6 +2452,19 @@ if (btnBukaKamera) {
                     )
                 )}</p>
             `;
+            const homeTable =
+                document.getElementById("adminHomeDailyAttendanceTable");
+            if (homeTable) {
+                homeTable.innerHTML = `
+                    <p class="error">${this.escape(
+                        this.getAdminApiErrorMessage(
+                            error,
+                            "Kehadiran hari ini gagal dimuat."
+                        )
+                    )}</p>
+                `;
+            }
+            this.renderAdminHomeStats();
         }
     },
 
@@ -2249,27 +2476,94 @@ if (btnBukaKamera) {
             document.getElementById("adminDailyAttendanceTable");
         const statusFilter =
             document.getElementById("adminAttendanceStatusFilter");
-        if (!data || !summaryContainer || !tableContainer || !statusFilter) return;
+        const homeTable =
+            document.getElementById("adminHomeDailyAttendanceTable");
+        const homeStatusFilter =
+            document.getElementById("adminHomeAttendanceStatusFilter");
+        if (!data) return;
 
         const labels = ["Hadir", "Izin", "Sakit", "Alpha"];
-        summaryContainer.innerHTML = labels.map((status) => `
-            <div class="attendance-summary-card status-${status.toLowerCase()}">
-                <strong>${Number(data.summary[status] || 0)}</strong>
-                <span>${status}</span>
-            </div>
-        `).join("");
-
-        const selectedStatus = statusFilter.value;
-        const records = (data.records || []).filter((record) =>
-            selectedStatus === "Semua" || record.status === selectedStatus
-        );
-        if (!records.length) {
-            tableContainer.innerHTML =
-                '<p class="empty">Tidak ada data untuk filter status ini.</p>';
-            return;
+        if (summaryContainer) {
+            summaryContainer.innerHTML = labels.map((status) => `
+                <div class="attendance-summary-card status-${status.toLowerCase()}">
+                    <strong>${Number((data.summary || {})[status] || 0)}</strong>
+                    <span>${status}</span>
+                </div>
+            `).join("");
         }
 
-        tableContainer.innerHTML = `
+        const allRecords = Array.isArray(data.records) ? data.records : [];
+        const searchInput =
+            document.getElementById("adminDashboardSearch");
+        const searchTerm = searchInput
+            ? searchInput.value.trim().toLocaleLowerCase("id")
+            : "";
+        const matchesSearch = (record) =>
+            !searchTerm ||
+            String(record.nim || "").toLocaleLowerCase("id").includes(searchTerm) ||
+            String(record.nama || "").toLocaleLowerCase("id").includes(searchTerm);
+
+        if (tableContainer && statusFilter) {
+            const selectedStatus = statusFilter.value;
+            this.renderAdminAttendanceTable(
+                tableContainer,
+                allRecords.filter((record) =>
+                    (selectedStatus === "Semua" || record.status === selectedStatus) &&
+                    matchesSearch(record)
+                )
+            );
+        }
+        if (homeTable && homeStatusFilter) {
+            const selectedStatus = homeStatusFilter.value;
+            this.renderAdminAttendanceTable(
+                homeTable,
+                allRecords.filter((record) =>
+                    (selectedStatus === "Semua" || record.status === selectedStatus) &&
+                    matchesSearch(record)
+                ),
+                5
+            );
+        }
+
+        const note =
+            document.getElementById("adminHomeAttendanceNote");
+        if (note) {
+            note.textContent = data.isWorkday
+                ? "Alpha dihitung pada hari kerja. Gunakan filter untuk melihat semua status."
+                : "Akhir pekan — status kehadiran ditampilkan sebagai Libur.";
+        }
+        this.renderAdminHomeStats();
+    },
+
+    renderAdminAttendanceTable: function (container, records, limit) {
+        if (!container) return;
+        if (!records.length) {
+            container.innerHTML =
+                '<p class="empty">Tidak ada data untuk pencarian atau filter ini.</p>';
+            return;
+        }
+        const visibleRecords = Number.isInteger(limit)
+            ? records.slice(0, limit)
+            : records;
+        const tableRows = visibleRecords.map((record) => `
+            <tr>
+                <td>${this.escape(record.nim)}</td>
+                <td>${this.escape(record.nama)}</td>
+                <td>${this.escape(record.divisi || "-")}</td>
+                <td>${this.escape(record.jamMasuk || "-")}</td>
+                <td>${this.escape(record.jamPulang || "-")}</td>
+                <td>
+                    <span class="attendance-status status-${String(record.status || "").toLowerCase().replace(/[^a-z]/g, "")}">
+                        ${this.escape(record.status)}
+                    </span>
+                </td>
+            </tr>
+        `).join("");
+        const countLabel = Number.isInteger(limit)
+            ? `<p class="admin-home-table-count">Menampilkan ${visibleRecords.length} dari ${records.length} peserta</p>`
+            : "";
+
+        container.innerHTML = `
             <div class="table-wrapper">
                 <table>
                     <thead>
@@ -2277,36 +2571,154 @@ if (btnBukaKamera) {
                             <th>NIM</th>
                             <th>Nama</th>
                             <th>Divisi</th>
-                            <th>Jam Masuk</th>
-                            <th>Jam Pulang</th>
+                            <th>Masuk</th>
+                            <th>Pulang</th>
                             <th>Status</th>
                         </tr>
                     </thead>
-                    <tbody>${records.map((record) => `
-                        <tr>
-                            <td>${this.escape(record.nim)}</td>
-                            <td>${this.escape(record.nama)}</td>
-                            <td>${this.escape(record.divisi || "-")}</td>
-                            <td>${this.escape(record.jamMasuk || "-")}</td>
-                            <td>${this.escape(record.jamPulang || "-")}</td>
-                            <td>
-                                <span class="attendance-status status-${record.status.toLowerCase().replace(/[^a-z]/g, "")}">
-                                    ${this.escape(record.status)}
-                                </span>
-                            </td>
-                        </tr>
-                    `).join("")}</tbody>
+                    <tbody>${tableRows}</tbody>
                 </table>
             </div>
+            ${countLabel}
         `;
+    },
+
+    renderAdminHomeStats: function () {
+        const total =
+            document.getElementById("adminTotal");
+        const present =
+            document.getElementById("adminTodayPresent");
+        const leave =
+            document.getElementById("adminTodayLeave");
+        const absent =
+            document.getElementById("adminTodayAbsent");
+        const hasAttendanceData = Boolean(this.adminDailyAttendanceData);
+        const summary = hasAttendanceData
+            ? this.adminDailyAttendanceData.summary || {}
+            : null;
+        const internCount = this.adminUsersData.filter(
+            (user) => user.role !== "admin"
+        ).length;
+
+        if (total) {
+            total.textContent = this.adminUsersLoaded ? internCount : "—";
+        }
+        if (present) {
+            present.textContent = summary ? Number(summary.Hadir || 0) : "—";
+        }
+        if (leave) {
+            leave.textContent = summary
+                ? Number(summary.Izin || 0) + Number(summary.Sakit || 0)
+                : "—";
+        }
+        if (absent) {
+            absent.textContent = summary ? Number(summary.Alpha || 0) : "—";
+        }
+    },
+
+    setAdminDashboardSearch: function (value) {
+        const searchInput =
+            document.getElementById("adminDashboardSearch");
+        const userSearch =
+            document.getElementById("adminUserSearch");
+        if (searchInput && searchInput.value !== value) {
+            searchInput.value = value;
+        }
+        if (userSearch && userSearch.value !== value) {
+            userSearch.value = value;
+        }
+        this.renderAdminUsers();
+        this.renderAdminHomeParticipants();
+        this.renderAdminDailyAttendance();
+    },
+
+    renderAdminHomeParticipants: function () {
+        const container =
+            document.getElementById("adminHomeParticipants");
+        if (!container) return;
+        if (!this.adminUsersLoaded) {
+            container.innerHTML = '<p class="empty">Data peserta belum tersedia.</p>';
+            return;
+        }
+
+        const searchInput =
+            document.getElementById("adminDashboardSearch");
+        const searchTerm = searchInput
+            ? searchInput.value.trim().toLocaleLowerCase("id")
+            : "";
+        const filteredUsers = this.adminUsersData.filter((user) =>
+            !searchTerm ||
+            String(user.nim || "").toLocaleLowerCase("id").includes(searchTerm) ||
+            String(user.nama || "").toLocaleLowerCase("id").includes(searchTerm)
+        );
+        if (!filteredUsers.length) {
+            container.innerHTML = '<p class="empty">Tidak ada peserta yang cocok.</p>';
+            return;
+        }
+        const visibleUsers = filteredUsers.slice(0, 4);
+        const rows = visibleUsers.map((user) => {
+            const isAdmin = user.role === "admin";
+            return `
+                <tr data-user-row data-user-nim="${this.escape(user.nim)}"
+                    data-user-role="${this.escape(user.role || "user")}"
+                    data-user-nama="${this.escape(user.nama || "")}"
+                    data-user-email="${this.escape(user.email || "")}"
+                    data-user-divisi="${this.escape(user.divisi || "")}">
+                    <td>${this.escape(user.nama)}</td>
+                    <td>${this.escape(user.nim)}</td>
+                    <td>${this.escape(user.email || "-")}</td>
+                    <td>${this.escape(user.divisi || "-")}</td>
+                    <td><span class="admin-user-role${isAdmin ? " is-admin" : ""}">${isAdmin ? "Admin" : "User"}</span></td>
+                    <td>${isAdmin
+                        ? '<span class="admin-user-readonly">—</span>'
+                        : `<button class="admin-user-edit" type="button" data-edit-user="${this.escape(user.nim)}">Edit</button>`
+                    }</td>
+                </tr>
+            `;
+        }).join("");
+        container.innerHTML = `
+            <div class="table-wrapper admin-home-participant-table">
+                <table>
+                    <thead>
+                        <tr><th>Nama</th><th>NIM</th><th>Email</th><th>Divisi</th><th>Role</th><th>Aksi</th></tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+            <p class="admin-home-table-count">Menampilkan ${visibleUsers.length} dari ${filteredUsers.length} peserta yang cocok.</p>
+        `;
+    },
+
+    formatAdminHomeDate: function (date) {
+        return new Intl.DateTimeFormat("id-ID", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "Asia/Jakarta"
+        }).format(date);
+    },
+
+    formatAdminDate: function (value) {
+        const date = new Date(`${value}T00:00:00Z`);
+        if (Number.isNaN(date.getTime())) return value || "-";
+        return new Intl.DateTimeFormat("id-ID", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "Asia/Jakarta"
+        }).format(date);
     },
 
     loadAdminLeaveRequests: async function () {
         const container =
             document.getElementById("adminLeaveRequests");
-        if (!container) return;
+        const homeContainer =
+            document.getElementById("adminRecentLeaveRequests");
+        if (!container && !homeContainer) return;
 
-        container.textContent = "Memuat pengajuan izin...";
+        if (container) container.textContent = "Memuat pengajuan izin...";
+        if (homeContainer) homeContainer.textContent = "Memuat pengajuan izin...";
         try {
             const result = await apiRequest("list_leave_requests");
             if (!result || !result.status) {
@@ -2316,14 +2728,33 @@ if (btnBukaKamera) {
                         : "Pengajuan izin gagal dimuat."
                 );
             }
-            const requests = result.requests || [];
-            if (!requests.length) {
-                container.innerHTML =
-                    '<p class="empty">Belum ada pengajuan izin.</p>';
-                return;
+            this.adminLeaveRequestsData = result.requests || [];
+            this.renderAdminLeaveRequests();
+        } catch (error) {
+            this.adminLeaveRequestsData = [];
+            const errorMessage = this.escape(
+                error.message || "Pengajuan izin gagal dimuat."
+            );
+            if (container) {
+                container.innerHTML = `<p class="error">${errorMessage}</p>`;
             }
+            if (homeContainer) {
+                homeContainer.innerHTML = `<p class="error">${errorMessage}</p>`;
+            }
+        }
+    },
 
-            container.innerHTML = `
+    renderAdminLeaveRequests: function () {
+        const container =
+            document.getElementById("adminLeaveRequests");
+        const homeContainer =
+            document.getElementById("adminRecentLeaveRequests");
+        const requests = this.adminLeaveRequestsData;
+        if (container) {
+            if (!requests.length) {
+                container.innerHTML = '<p class="empty">Belum ada pengajuan izin.</p>';
+            } else {
+                container.innerHTML = `
                 <div class="table-wrapper">
                     <table>
                         <thead>
@@ -2371,13 +2802,41 @@ if (btnBukaKamera) {
                     </table>
                 </div>
             `;
-        } catch (error) {
-            container.innerHTML = `
-                <p class="error">${this.escape(
-                    error.message || "Pengajuan izin gagal dimuat."
-                )}</p>
-            `;
+            }
         }
+
+        if (!homeContainer) return;
+        if (!requests.length) {
+            homeContainer.innerHTML =
+                '<p class="empty admin-home-empty">Belum ada pengajuan izin.</p>';
+            return;
+        }
+        const recentRequests = [...requests].sort((left, right) =>
+            Date.parse(right.createdAt || `${right.date}T00:00:00Z`) -
+            Date.parse(left.createdAt || `${left.date}T00:00:00Z`)
+        ).slice(0, 3);
+        homeContainer.innerHTML = recentRequests.map((request) => `
+            <article class="admin-recent-leave-card">
+                <div class="admin-recent-leave-heading">
+                    <div>
+                        <strong>${this.escape(request.nama)} · ${this.escape(request.nim)}</strong>
+                        <span>${this.escape(this.formatAdminDate(request.date))} · ${request.type === "sakit" ? "Sakit" : "Keperluan"}</span>
+                    </div>
+                    <span class="admin-leave-status status-${this.escape(request.status)}">
+                        ${this.escape(this.getLeaveStatusLabel(request.status))}
+                    </span>
+                </div>
+                <p>${this.escape(request.reason || "-")}</p>
+                ${request.adminNote
+                    ? `<p class="admin-recent-leave-note">Catatan admin: ${this.escape(request.adminNote)}</p>`
+                    : ""}
+                ${request.hasEvidence
+                    ? `<button class="btn-secondary admin-evidence-button" type="button"
+                        data-admin-leave-evidence="${Number(request.id)}">Lihat bukti</button>`
+                    : '<span class="admin-no-evidence">Tidak ada bukti terlampir</span>'
+                }
+            </article>
+        `).join("");
     },
 
     loadAdminUsers: async function () {
@@ -2405,6 +2864,7 @@ if (btnBukaKamera) {
 
             const users = result.users || [];
             this.adminUsersData = users;
+            this.adminUsersLoaded = true;
             const divisionFilter =
                 document.getElementById("adminUserDivisionFilter");
             if (divisionFilter) {
@@ -2425,13 +2885,24 @@ if (btnBukaKamera) {
             }
 
             this.renderAdminUsers();
+            this.renderAdminHomeParticipants();
+            this.renderAdminHomeStats();
         } catch (error) {
             this.adminUsersData = [];
+            this.adminUsersLoaded = false;
             container.innerHTML = `
                 <p class="error">${this.escape(
                     this.getAdminApiErrorMessage(error, "Daftar akun gagal dimuat.")
                 )}</p>
             `;
+            const homeParticipants =
+                document.getElementById("adminHomeParticipants");
+            if (homeParticipants) {
+                homeParticipants.innerHTML = `<p class="error">${this.escape(
+                    this.getAdminApiErrorMessage(error, "Data peserta gagal dimuat.")
+                )}</p>`;
+            }
+            this.renderAdminHomeStats();
         }
     },
 
@@ -2505,36 +2976,6 @@ if (btnBukaKamera) {
                     <tbody>${rows}</tbody>
                 </table>
             </div>
-            <div id="adminUserEditModal" class="admin-modal hidden" role="dialog"
-                aria-modal="true" aria-labelledby="adminUserEditTitle" data-user-row>
-                <div class="admin-modal-card">
-                    <div class="admin-modal-header">
-                        <div>
-                            <h3 id="adminUserEditTitle">Edit Peserta</h3>
-                            <p>NIM: <strong data-user-modal-nim></strong></p>
-                        </div>
-                        <button class="admin-modal-close" type="button"
-                            data-close-user-modal aria-label="Tutup">×</button>
-                    </div>
-                    <div class="admin-user-fields admin-user-edit-fields">
-                        <label>Nama
-                            <input data-user-field="nama" required>
-                        </label>
-                        <label>Email
-                            <input data-user-field="email" type="email">
-                        </label>
-                        <label>Divisi
-                            <input data-user-field="divisi">
-                        </label>
-                    </div>
-                    <div class="admin-modal-actions">
-                        <button class="btn-primary" type="button" data-save-user="">Simpan</button>
-                        <button class="btn-secondary admin-reset-password" type="button" data-reset-user="">Reset sandi</button>
-                        <button class="btn-danger" type="button" data-delete-user="">Hapus</button>
-                        <button class="btn-promote" type="button" data-promote-user="">Jadikan admin</button>
-                    </div>
-                </div>
-            </div>
         `;
     },
 
@@ -2570,6 +3011,11 @@ if (btnBukaKamera) {
 
     generateAdminQrCodes: async function (mode = "MASUK") {
 
+        const status =
+            document.getElementById("adminQrStatus");
+        const qrMessage =
+            document.getElementById("adminHomeQrMessage");
+
         if (
             typeof QRCode ===
             "undefined"
@@ -2579,6 +3025,13 @@ if (btnBukaKamera) {
                 "QRCode library tidak tersedia."
             );
 
+            if (status) {
+                status.textContent = "Tidak aktif";
+                status.className = "admin-qr-status is-inactive";
+            }
+            if (qrMessage) {
+                qrMessage.textContent = "Library QR tidak tersedia.";
+            }
             return;
 
         }
@@ -2640,6 +3093,10 @@ if (btnBukaKamera) {
 
         try {
 
+            if (status) {
+                status.textContent = "Memuat...";
+                status.className = "admin-qr-status is-loading";
+            }
             const qrData =
                 await this.getTimeQrData();
 
@@ -2692,10 +3149,27 @@ if (btnBukaKamera) {
 
             }
 
+            if (status) {
+                status.textContent = "Aktif";
+                status.className = "admin-qr-status is-active";
+            }
+            if (qrMessage) {
+                qrMessage.textContent =
+                    `QR ${mode === "PULANG" ? "pulang" : "masuk"} aktif sampai ${this.formatWibDateTime(qrData.expiresAt)} WIB.`;
+            }
+
         } catch (error) {
 
             qrBox.innerHTML = "";
             this.activeQrSlot = null;
+            if (status) {
+                status.textContent = "Tidak aktif";
+                status.className = "admin-qr-status is-inactive";
+            }
+            if (qrMessage) {
+                qrMessage.textContent =
+                    error.message || "QR tidak dapat ditampilkan.";
+            }
 
 
             const validity =
@@ -2774,7 +3248,7 @@ if (btnBukaKamera) {
 
             const total =
                 document.getElementById(
-                    "adminTotal"
+                    "adminPeriodAttendanceTotal"
                 );
 
 
