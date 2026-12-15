@@ -400,7 +400,9 @@ const Dashboard = {
 
         if (welcomeText) {
             welcomeText.textContent =
-                "Halo, " + user.nama;
+                user.role === "admin"
+                    ? "Halo Admin Magang KAI"
+                    : "Halo, " + user.nama;
         }
 
         if (user.mustChangePassword) {
@@ -1668,7 +1670,7 @@ if (btnBukaKamera) {
                         <div class="admin-home-stats">
                             <article class="admin-home-stat stat-total">
                                 <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-                                <div><strong id="adminTotal">-</strong><span>Total Magang</span></div>
+                                <div><strong id="adminTotal">-</strong><span>Total Mahasiswa Magang</span></div>
                             </article>
                             <article class="admin-home-stat stat-present">
                                 <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
@@ -1893,7 +1895,7 @@ if (btnBukaKamera) {
             document.getElementById("adminHomeDateLine");
         if (homeDateLine) {
             homeDateLine.textContent =
-                `Halo, ${admin.nama} · ${this.formatAdminHomeDate(new Date())}`;
+                `Halo Admin Magang KAI · ${this.formatAdminHomeDate(new Date())}`;
         }
 
         const adminNavigation =
