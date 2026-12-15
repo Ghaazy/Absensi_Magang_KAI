@@ -15,6 +15,7 @@ const Dashboard = {
     adminHistoryData: [],
     adminDailyAttendanceData: null,
     adminUser: null,
+    adminUsersData: [],
     lastAdminHistorySlot: null,
 
     getSlot: function (now = Date.now()) {
@@ -426,6 +427,8 @@ const Dashboard = {
             return;
         }
 
+        content.classList.remove("admin-dashboard-content");
+
         content.innerHTML = `
             <section class="password-change-card">
                 <h2>Ganti Sandi Sementara</h2>
@@ -535,6 +538,7 @@ const Dashboard = {
 
         }
 
+        content.classList.remove("admin-dashboard-content");
 
         content.innerHTML = `
 
@@ -1604,249 +1608,197 @@ if (btnBukaKamera) {
 
         }
 
+        content.classList.add("admin-dashboard-content");
 
         content.innerHTML = `
-
-            <div class="admin-card">
-
-                <h2>
-                    Dashboard Admin
-                </h2>
-
-
-                <p>
-
-                    Selamat datang,
-
-                    <strong>
-
-                        ${this.escape(
-                            admin.nama
-                        )}
-
-                    </strong>
-
-                </p>
-
-
-                <!-- STATISTIK -->
-
-                <div class="admin-stat">
-
-                    <div>
-
-                        <strong
-                            id="adminTotal"
-                        >
-                            -
-                        </strong>
-
-
-                        <span>
-                            Absensi Periode QR Aktif
-                        </span>
-
-                    </div>
-
-                </div>
-
-                <nav class="admin-navigation" aria-label="Navigasi dashboard admin">
-                    <a class="btn-primary" href="#adminUserManagement">Kelola Akun User</a>
-                    <a class="btn-secondary" href="#adminLeaveManagement">Pengajuan Izin</a>
-                    <a class="btn-secondary" href="#adminDailyAttendance">Riwayat Kehadiran</a>
-                    <a class="btn-secondary" href="#adminAttendance">Data Absensi</a>
-                </nav>
-
-                <section id="adminUserManagement" class="admin-user-management">
-                    <div class="section-header">
-                        <div>
-                            <h3>Kelola Akun User</h3>
-                            <p>Edit data akun, reset sandi, atau hapus akun. Riwayat absensi tetap disimpan jika akun dihapus.</p>
-                        </div>
-                        <button id="btnAdminUsersRefresh" class="btn-secondary" type="button">
-                            Muat Ulang
+            <div class="admin-layout">
+                <aside class="admin-sidebar">
+                    <a class="admin-sidebar-brand" href="#" aria-label="Dashboard Admin">
+                        <img src="assets/kai-logo.jpeg" alt="">
+                        <span>Admin KAI</span>
+                    </a>
+                    <nav class="admin-navigation" aria-label="Navigasi dashboard admin">
+                        <button class="is-active" type="button" data-admin-view="home" aria-label="Beranda" aria-current="page">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+                            <span>Beranda</span>
                         </button>
-                    </div>
-                    <div id="adminResetResult" class="message" role="status"></div>
-                    <div id="adminUsers">Memuat akun user...</div>
-                </section>
-
-                <section id="adminLeaveManagement" class="admin-user-management">
-                    <div class="section-header">
-                        <div>
-                            <h3>Pengajuan Izin</h3>
-                            <p>Tinjau izin sakit atau keperluan yang diajukan user.</p>
-                        </div>
-                        <button id="btnAdminLeaveRefresh" class="btn-secondary" type="button">
-                            Muat Ulang
+                        <button type="button" data-admin-view="participants" aria-label="Data Peserta">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                            <span>Data Peserta</span>
                         </button>
-                    </div>
-                    <div id="adminLeaveMessage" class="message" role="status"></div>
-                    <div id="adminLeaveRequests">Memuat pengajuan izin...</div>
-                </section>
-
-                <section id="adminDailyAttendance" class="admin-user-management admin-daily-attendance">
-                    <div class="section-header">
-                        <div>
-                            <h3>Riwayat Kehadiran Harian</h3>
-                            <p>Ringkasan Hadir, Izin, Sakit, dan Alpha untuk tanggal yang dipilih. Alpha dihitung Senin–Jumat; akhir pekan dan hari libur nasional tidak diperhitungkan.</p>
-                        </div>
-                    </div>
-                    <div class="admin-daily-controls">
-                        <label for="adminAttendanceDate">Tanggal</label>
-                        <input id="adminAttendanceDate" type="date">
-                        <button id="btnAdminDailyRefresh" class="btn-primary" type="button">
-                            Tampilkan
+                        <button type="button" data-admin-view="attendance" aria-label="Absensi Harian">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 5-5"/></svg>
+                            <span>Absensi Harian</span>
                         </button>
-                        <label for="adminAttendanceStatusFilter">Filter status</label>
-                        <select id="adminAttendanceStatusFilter">
-                            <option value="Semua">Semua status</option>
-                            <option value="Hadir">Hadir</option>
-                            <option value="Izin">Izin</option>
-                            <option value="Sakit">Sakit</option>
-                            <option value="Alpha">Alpha</option>
-                        </select>
-                    </div>
-                    <p id="adminDailyAttendanceMessage" class="admin-history-note" role="status"></p>
-                    <div id="adminDailyAttendanceSummary" class="attendance-summary"></div>
-                    <div id="adminDailyAttendanceTable">Pilih tanggal untuk memuat riwayat.</div>
-                </section>
+                        <button type="button" data-admin-view="leave" aria-label="Pengajuan Izin">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+                            <span>Pengajuan Izin</span>
+                        </button>
+                    </nav>
+                </aside>
 
+                <main class="admin-main">
+                    <section id="adminHome" class="admin-view-panel">
+                        <div class="admin-page-heading">
+                            <div>
+                                <h2>Beranda</h2>
+                                <p>Selamat datang, <strong>${this.escape(admin.nama)}</strong></p>
+                            </div>
+                        </div>
+                        <div class="admin-card">
+                            <div class="admin-stat">
+                                <div>
+                                    <strong id="adminTotal">-</strong>
+                                    <span>Absensi Periode QR Aktif</span>
+                                </div>
+                            </div>
+                            <h3 class="admin-home-title">QR Absensi</h3>
+                            <div class="admin-qr-controls">
+                                <button id="btnShowQrMasuk" class="btn-primary" type="button">Tampilkan QR Masuk</button>
+                                <button id="btnShowQrPulang" class="btn-success" type="button">Tampilkan QR Pulang</button>
+                            </div>
+                            <div class="admin-qr-grid">
+                                <div id="adminQrCardMasuk" class="admin-qr-card qr-masuk hidden">
+                                    <h3>QR Absen Masuk</h3>
+                                    <div id="adminQrMasuk" class="qr-box"></div>
+                                    <p>Scan untuk absen masuk.</p>
+                                    <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
+                                    <p>Berganti dalam: <span class="qr-countdown"></span></p>
+                                </div>
+                                <div id="adminQrCardPulang" class="admin-qr-card qr-pulang hidden">
+                                    <h3>QR Absen Pulang</h3>
+                                    <div id="adminQrPulang" class="qr-box"></div>
+                                    <p>Scan untuk absen pulang.</p>
+                                    <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
+                                    <p>Berganti dalam: <span class="qr-countdown"></span></p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
 
-                <!-- QR ABSENSI -->
+                    <section id="adminParticipants" class="admin-view-panel hidden">
+                        <div class="admin-page-heading">
+                            <div>
+                                <h2>Data Peserta</h2>
+                                <p>Kelola data dan akses akun peserta magang.</p>
+                            </div>
+                        </div>
+                        <section id="adminUserManagement" class="admin-user-management">
+                            <div class="section-header">
+                                <div>
+                                    <h3>Kelola Akun</h3>
+                                    <p>Edit data akun, reset sandi, atau hapus akun. Riwayat absensi tetap disimpan jika akun dihapus.</p>
+                                </div>
+                                <button id="btnAdminUsersRefresh" class="btn-secondary" type="button">Muat Ulang</button>
+                            </div>
+                            <div class="admin-user-filters">
+                                <label class="admin-search-field">
+                                    <span>Cari peserta</span>
+                                    <input id="adminUserSearch" type="search" placeholder="Cari NIM atau nama..." autocomplete="off">
+                                </label>
+                                <label>
+                                    <span>Filter divisi</span>
+                                    <select id="adminUserDivisionFilter">
+                                        <option value="">Semua divisi</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div id="adminResetResult" class="message" role="status"></div>
+                            <div id="adminUsers">Memuat akun user...</div>
+                        </section>
+                    </section>
 
-                <div class="admin-qr-controls">
+                    <section id="adminAttendancePanel" class="admin-view-panel hidden">
+                        <div class="admin-page-heading">
+                            <div>
+                                <h2>Absensi Harian</h2>
+                                <p>Riwayat kehadiran harian dan data absensi periode aktif.</p>
+                            </div>
+                        </div>
+                        <section id="adminDailyAttendance" class="admin-user-management admin-daily-attendance">
+                            <div class="section-header">
+                                <div>
+                                    <h3>Riwayat Kehadiran Harian</h3>
+                                    <p>Ringkasan Hadir, Izin, Sakit, dan Alpha untuk tanggal yang dipilih. Alpha dihitung Senin–Jumat; akhir pekan dan hari libur nasional tidak diperhitungkan.</p>
+                                </div>
+                            </div>
+                            <div class="admin-daily-controls">
+                                <label for="adminAttendanceDate">Tanggal</label>
+                                <input id="adminAttendanceDate" type="date">
+                                <button id="btnAdminDailyRefresh" class="btn-primary" type="button">Tampilkan</button>
+                                <label for="adminAttendanceStatusFilter">Filter status</label>
+                                <select id="adminAttendanceStatusFilter">
+                                    <option value="Semua">Semua status</option>
+                                    <option value="Hadir">Hadir</option>
+                                    <option value="Izin">Izin</option>
+                                    <option value="Sakit">Sakit</option>
+                                    <option value="Alpha">Alpha</option>
+                                </select>
+                            </div>
+                            <p id="adminDailyAttendanceMessage" class="admin-history-note" role="status"></p>
+                            <div id="adminDailyAttendanceSummary" class="attendance-summary"></div>
+                            <div id="adminDailyAttendanceTable">Pilih tanggal untuk memuat riwayat.</div>
+                        </section>
+                        <section id="adminAttendance" class="admin-user-management admin-attendance-section">
+                            <div class="section-header">
+                                <h3>Data Absensi Periode Aktif</h3>
+                                <button id="btnAdminRefresh" class="btn-secondary" type="button">Refresh</button>
+                            </div>
+                            <div class="admin-history-controls">
+                                <strong id="adminQrPeriodLabel">Memuat periode QR...</strong>
+                                <button id="btnAdminPrintHistory" class="btn-primary" type="button" disabled>Cetak Periode Aktif</button>
+                                <button id="btnAdminDownloadHistory" class="btn-secondary" type="button" disabled>Unduh CSV Aktif</button>
+                            </div>
+                            <p class="admin-history-note">Dashboard hanya menampilkan absensi dari periode QR aktif. Data periode sebelumnya tetap tersimpan di spreadsheet.</p>
+                            <div id="adminHistory">Memuat data...</div>
+                        </section>
+                    </section>
 
-                    <button
-                        id="btnShowQrMasuk"
-                        class="btn-primary"
-                        type="button"
-                    >
-                        Tampilkan QR Masuk
-                    </button>
-
-                    <button
-                        id="btnShowQrPulang"
-                        class="btn-success"
-                        type="button"
-                    >
-                        Tampilkan QR Pulang
-                    </button>
-
-                </div>
-
-
-                <div class="admin-qr-grid">
-
-                    <div
-                        id="adminQrCardMasuk"
-                        class="admin-qr-card qr-masuk hidden"
-                    >
-
-                        <h3>
-                            QR Absen Masuk
-                        </h3>
-
-                        <div
-                            id="adminQrMasuk"
-                            class="qr-box"
-                        ></div>
-
-                        <p>
-                            Scan untuk absen masuk.
-                        </p>
-
-                        <p>
-                            Berlaku sampai:
-                            <span class="qr-validity"></span> WIB
-                        </p>
-
-                        <p>
-                            Berganti dalam:
-                            <span class="qr-countdown"></span>
-                        </p>
-
-                    </div>
-
-
-                    <div
-                        id="adminQrCardPulang"
-                        class="admin-qr-card qr-pulang hidden"
-                    >
-
-                        <h3>
-                            QR Absen Pulang
-                        </h3>
-
-                        <div
-                            id="adminQrPulang"
-                            class="qr-box"
-                        ></div>
-
-                        <p>
-                            Scan untuk absen pulang.
-                        </p>
-
-                        <p>
-                            Berlaku sampai:
-                            <span class="qr-validity"></span> WIB
-                        </p>
-
-                        <p>
-                            Berganti dalam:
-                            <span class="qr-countdown"></span>
-                        </p>
-
-                    </div>
-
-                </div>
-
-
-                <!-- HEADER DATA -->
-
-                <section id="adminAttendance" class="admin-attendance-section">
-                <div class="section-header">
-
-                    <h3>
-                        Data Absensi
-                    </h3>
-
-
-                    <button
-                        id="btnAdminRefresh"
-                        class="btn-secondary"
-                        type="button"
-                    >
-                        Refresh
-                    </button>
-
-                </div>
-
-                <div class="admin-history-controls">
-                    <strong id="adminQrPeriodLabel">Memuat periode QR...</strong>
-                    <button id="btnAdminPrintHistory" class="btn-primary" type="button" disabled>
-                        Cetak Periode Aktif
-                    </button>
-                    <button id="btnAdminDownloadHistory" class="btn-secondary" type="button" disabled>
-                        Unduh CSV Aktif
-                    </button>
-                </div>
-                <p class="admin-history-note">
-                    Dashboard hanya menampilkan absensi dari periode QR aktif. Data periode sebelumnya tetap tersimpan di spreadsheet.
-                </p>
-
-                <!-- DATA -->
-
-                <div id="adminHistory">
-
-                    Memuat data...
-
-                </div>
-                </section>
-
+                    <section id="adminLeaveManagement" class="admin-view-panel hidden">
+                        <div class="admin-page-heading">
+                            <div>
+                                <h2>Pengajuan Izin</h2>
+                                <p>Tinjau izin sakit atau keperluan yang diajukan peserta.</p>
+                            </div>
+                            <button id="btnAdminLeaveRefresh" class="btn-secondary" type="button">Muat Ulang</button>
+                        </div>
+                        <section class="admin-user-management">
+                            <div id="adminLeaveMessage" class="message" role="status"></div>
+                            <div id="adminLeaveRequests">Memuat pengajuan izin...</div>
+                        </section>
+                    </section>
+                </main>
             </div>
-
         `;
+
+        const adminNavigation =
+            content.querySelector(".admin-navigation");
+        if (adminNavigation) {
+            adminNavigation.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-admin-view]");
+                if (!button) return;
+                const view = button.dataset.adminView;
+                const panels = {
+                    home: "adminHome",
+                    participants: "adminParticipants",
+                    attendance: "adminAttendancePanel",
+                    leave: "adminLeaveManagement"
+                };
+                Object.keys(panels).forEach((key) => {
+                    const panel = document.getElementById(panels[key]);
+                    panel.classList.toggle("hidden", key !== view);
+                });
+                adminNavigation.querySelectorAll("[data-admin-view]").forEach((item) => {
+                    const isActive = item === button;
+                    item.classList.toggle("is-active", isActive);
+                    if (isActive) {
+                        item.setAttribute("aria-current", "page");
+                    } else {
+                        item.removeAttribute("aria-current");
+                    }
+                });
+            });
+        }
 
 
         const btnRefresh =
@@ -1893,6 +1845,17 @@ if (btnBukaKamera) {
                 "click",
                 () => this.loadAdminUsers()
             );
+        }
+
+        const userSearch =
+            document.getElementById("adminUserSearch");
+        if (userSearch) {
+            userSearch.addEventListener("input", () => this.renderAdminUsers());
+        }
+        const userDivisionFilter =
+            document.getElementById("adminUserDivisionFilter");
+        if (userDivisionFilter) {
+            userDivisionFilter.addEventListener("change", () => this.renderAdminUsers());
         }
 
         const leaveRefresh =
@@ -2000,6 +1963,48 @@ if (btnBukaKamera) {
 
         if (adminUsers) {
             adminUsers.addEventListener("click", async (event) => {
+                const editButton = event.target.closest("[data-edit-user]");
+                if (editButton) {
+                    const row = editButton.closest("[data-user-nim]");
+                    const modal = adminUsers.querySelector("#adminUserEditModal");
+                    if (!row || !modal) return;
+                    const nim = row.dataset.userNim;
+                    const isAdmin = row.dataset.userRole === "admin";
+                    modal.querySelector('[data-user-field="nama"]').value = row.dataset.userNama;
+                    modal.querySelector('[data-user-field="email"]').value = row.dataset.userEmail;
+                    modal.querySelector('[data-user-field="divisi"]').value = row.dataset.userDivisi;
+                    modal.querySelector("[data-user-modal-nim]").textContent = nim;
+                    modal.querySelectorAll(
+                        "[data-save-user], [data-reset-user], [data-delete-user], [data-promote-user]"
+                    ).forEach((action) => {
+                        const actionName = action.hasAttribute("data-save-user")
+                            ? "saveUser"
+                            : action.hasAttribute("data-reset-user")
+                                ? "resetUser"
+                                : action.hasAttribute("data-delete-user")
+                                    ? "deleteUser"
+                                    : "promoteUser";
+                        action.dataset[actionName] = nim;
+                        action.disabled = isAdmin;
+                    });
+                    modal.querySelectorAll("[data-user-field]").forEach((field) => {
+                        field.disabled = isAdmin;
+                    });
+                    modal.classList.remove("hidden");
+                    modal.querySelector('[data-user-field="nama"]').focus();
+                    return;
+                }
+
+                const closeButton = event.target.closest("[data-close-user-modal]");
+                if (closeButton) {
+                    adminUsers.querySelector("#adminUserEditModal").classList.add("hidden");
+                    return;
+                }
+                if (event.target.id === "adminUserEditModal") {
+                    event.target.classList.add("hidden");
+                    return;
+                }
+
                 const button = event.target.closest(
                     "[data-reset-user], [data-save-user], [data-delete-user], [data-promote-user]"
                 );
@@ -2043,10 +2048,11 @@ if (btnBukaKamera) {
 
                     if (button.hasAttribute("data-save-user")) {
                         const row = button.closest("[data-user-row]");
-                        const emailField =
-                            row.querySelector('[data-user-field="email"]');
-                        if (!emailField.checkValidity()) {
-                            emailField.reportValidity();
+                        const invalidField = Array.from(
+                            row.querySelectorAll("[data-user-field]")
+                        ).find((field) => !field.checkValidity());
+                        if (invalidField) {
+                            invalidField.reportValidity();
                             button.disabled = false;
                             return;
                         }
@@ -2398,95 +2404,138 @@ if (btnBukaKamera) {
             }
 
             const users = result.users || [];
-            if (users.length === 0) {
-                container.innerHTML =
-                    '<p class="empty">Belum ada akun user.</p>';
-                return;
+            this.adminUsersData = users;
+            const divisionFilter =
+                document.getElementById("adminUserDivisionFilter");
+            if (divisionFilter) {
+                const selectedDivision = divisionFilter.value;
+                const divisions = Array.from(new Set(
+                    users.map((user) => String(user.divisi || "").trim())
+                        .filter(Boolean)
+                )).sort((first, second) => first.localeCompare(second, "id"));
+                divisionFilter.innerHTML = `
+                    <option value="">Semua divisi</option>
+                    ${divisions.map((division) =>
+                        `<option value="${this.escape(division)}">${this.escape(division)}</option>`
+                    ).join("")}
+                `;
+                if (divisions.includes(selectedDivision)) {
+                    divisionFilter.value = selectedDivision;
+                }
             }
 
-            const rows = users.map((user) => {
-                const isAdmin = user.role === "admin";
-                const disabled = isAdmin ? "disabled" : "";
-                return `
-                <article class="admin-user-row${isAdmin ? " is-admin" : ""}" data-user-row>
-                    <div class="admin-user-row-header">
-                        <div>
-                            <h4>${this.escape(user.nama)}</h4>
-                            <p>NIM: <strong>${this.escape(user.nim)}</strong></p>
-                            <span class="admin-user-role${isAdmin ? " is-admin" : ""}">
-                                ${isAdmin ? "Admin" : "User"}
-                            </span>
-                        </div>
-                        <p class="admin-user-registered">
-                            Terdaftar: ${this.escape(
-                                this.formatAdminRegistrationDate(user.tanggalDaftar)
-                            )}
-                        </p>
-                    </div>
-                    <div class="admin-user-fields">
-                        <label>
-                            Nama
-                            <input data-user-field="nama"
-                                aria-label="Nama ${this.escape(user.nim)}"
-                                value="${this.escape(user.nama)}" required ${disabled}>
-                        </label>
-                        <label>
-                            Email
-                            <input data-user-field="email" type="email"
-                                aria-label="Email ${this.escape(user.nim)}"
-                                value="${this.escape(user.email || "")}" ${disabled}>
-                        </label>
-                        <label>
-                            Divisi
-                            <input data-user-field="divisi"
-                                aria-label="Divisi ${this.escape(user.nim)}"
-                                value="${this.escape(user.divisi || "")}" ${disabled}>
-                        </label>
-                        <div class="admin-user-password">
-                            <span>Password</span>
-                            <strong>${this.escape(user.password || "****")}</strong>
-                        </div>
-                    </div>
-                    <div class="admin-user-actions admin-account-actions">
-                        ${isAdmin
-                            ? '<span class="admin-user-readonly">Akun admin tidak dapat dikelola dari bagian user.</span>'
-                            : `
-                                <button
-                                    class="btn-primary"
-                                    type="button"
-                                    data-save-user="${this.escape(user.nim)}"
-                                >Simpan</button>
-                                <button
-                                    class="btn-secondary admin-reset-password"
-                                    type="button"
-                                    data-reset-user="${this.escape(user.nim)}"
-                                >Reset sandi</button>
-                                <button
-                                    class="btn-danger"
-                                    type="button"
-                                    data-delete-user="${this.escape(user.nim)}"
-                                >Hapus</button>
-                                <button
-                                    class="btn-promote"
-                                    type="button"
-                                    data-promote-user="${this.escape(user.nim)}"
-                                >Jadikan admin</button>
-                            `}
-                    </div>
-                </article>
-            `;
-            }).join("");
-
-            container.innerHTML = `
-                <div class="admin-users-list">${rows}</div>
-            `;
+            this.renderAdminUsers();
         } catch (error) {
+            this.adminUsersData = [];
             container.innerHTML = `
                 <p class="error">${this.escape(
                     this.getAdminApiErrorMessage(error, "Daftar akun gagal dimuat.")
                 )}</p>
             `;
         }
+    },
+
+    renderAdminUsers: function () {
+        const container =
+            document.getElementById("adminUsers");
+        if (!container) return;
+
+        const searchInput =
+            document.getElementById("adminUserSearch");
+        const divisionFilter =
+            document.getElementById("adminUserDivisionFilter");
+        const searchTerm = searchInput
+            ? searchInput.value.trim().toLocaleLowerCase("id")
+            : "";
+        const selectedDivision = divisionFilter
+            ? divisionFilter.value
+            : "";
+        const users = this.adminUsersData.filter((user) => {
+            const matchesSearch = !searchTerm ||
+                String(user.nim || "").toLocaleLowerCase("id").includes(searchTerm) ||
+                String(user.nama || "").toLocaleLowerCase("id").includes(searchTerm);
+            const matchesDivision = !selectedDivision ||
+                String(user.divisi || "").trim() === selectedDivision;
+            return matchesSearch && matchesDivision;
+        });
+
+        if (!this.adminUsersData.length) {
+            container.innerHTML = '<p class="empty">Belum ada akun user.</p>';
+            return;
+        }
+        if (!users.length) {
+            container.innerHTML = '<p class="empty">Tidak ada peserta yang cocok dengan pencarian atau filter.</p>';
+            return;
+        }
+
+        const rows = users.map((user) => {
+            const isAdmin = user.role === "admin";
+            return `
+                <tr data-user-nim="${this.escape(user.nim)}"
+                    data-user-role="${this.escape(user.role || "user")}"
+                    data-user-nama="${this.escape(user.nama || "")}"
+                    data-user-email="${this.escape(user.email || "")}"
+                    data-user-divisi="${this.escape(user.divisi || "")}">
+                    <td>${this.escape(user.nim)}</td>
+                    <td>${this.escape(user.nama)}</td>
+                    <td>${this.escape(user.divisi || "-")}</td>
+                    <td><span class="admin-user-role${isAdmin ? " is-admin" : ""}">${isAdmin ? "Admin" : "User"}</span></td>
+                    <td>${isAdmin
+                        ? '<span class="admin-user-readonly">Tidak dapat dikelola</span>'
+                        : `<button class="btn-secondary admin-user-edit" type="button"
+                            data-edit-user="${this.escape(user.nim)}">Edit</button>`
+                    }</td>
+                </tr>
+            `;
+        }).join("");
+
+        container.innerHTML = `
+            <div class="admin-users-count">${users.length} peserta</div>
+            <div class="table-wrapper admin-users-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>NIM</th>
+                            <th>Nama</th>
+                            <th>Divisi</th>
+                            <th>Role</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+            <div id="adminUserEditModal" class="admin-modal hidden" role="dialog"
+                aria-modal="true" aria-labelledby="adminUserEditTitle" data-user-row>
+                <div class="admin-modal-card">
+                    <div class="admin-modal-header">
+                        <div>
+                            <h3 id="adminUserEditTitle">Edit Peserta</h3>
+                            <p>NIM: <strong data-user-modal-nim></strong></p>
+                        </div>
+                        <button class="admin-modal-close" type="button"
+                            data-close-user-modal aria-label="Tutup">×</button>
+                    </div>
+                    <div class="admin-user-fields admin-user-edit-fields">
+                        <label>Nama
+                            <input data-user-field="nama" required>
+                        </label>
+                        <label>Email
+                            <input data-user-field="email" type="email">
+                        </label>
+                        <label>Divisi
+                            <input data-user-field="divisi">
+                        </label>
+                    </div>
+                    <div class="admin-modal-actions">
+                        <button class="btn-primary" type="button" data-save-user="">Simpan</button>
+                        <button class="btn-secondary admin-reset-password" type="button" data-reset-user="">Reset sandi</button>
+                        <button class="btn-danger" type="button" data-delete-user="">Hapus</button>
+                        <button class="btn-promote" type="button" data-promote-user="">Jadikan admin</button>
+                    </div>
+                </div>
+            </div>
+        `;
     },
 
     formatAdminRegistrationDate: function (value) {
