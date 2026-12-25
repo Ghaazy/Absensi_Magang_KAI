@@ -239,6 +239,30 @@ const App = {
 
         }
 
+        const loginPassword =
+            this.getElement("loginPassword");
+        const loginPasswordToggle =
+            this.getElement("toggleLoginPassword");
+
+        if (loginPassword && loginPasswordToggle) {
+            loginPasswordToggle.addEventListener("click", () => {
+                const showPassword = loginPassword.type === "password";
+                loginPassword.type = showPassword ? "text" : "password";
+                loginPasswordToggle.setAttribute(
+                    "aria-label",
+                    showPassword ? "Sembunyikan password" : "Tampilkan password"
+                );
+                loginPasswordToggle.setAttribute(
+                    "title",
+                    showPassword ? "Sembunyikan password" : "Tampilkan password"
+                );
+                loginPasswordToggle.setAttribute(
+                    "aria-pressed",
+                    String(showPassword)
+                );
+            });
+        }
+
 
         // =====================================
         // REGISTER FORM
