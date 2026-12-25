@@ -1875,6 +1875,50 @@ if (btnBukaKamera) {
                             <div id="adminDailyAttendanceSummary" class="attendance-summary"></div>
                             <div id="adminDailyAttendanceTable">Pilih tanggal untuk memuat riwayat.</div>
                         </section>
+                        <div id="adminAttendanceCorrectionModal" class="admin-modal hidden"
+                            role="dialog" aria-modal="true"
+                            aria-labelledby="adminAttendanceCorrectionTitle">
+                            <div class="admin-modal-card">
+                                <form id="adminAttendanceCorrectionForm">
+                                    <div class="admin-modal-header">
+                                        <div>
+                                            <h3 id="adminAttendanceCorrectionTitle">Ubah Status Absensi</h3>
+                                            <p id="adminAttendanceCorrectionParticipant"></p>
+                                            <p id="adminAttendanceCorrectionCurrent"></p>
+                                        </div>
+                                        <button class="admin-modal-close" type="button"
+                                            data-close-attendance-correction aria-label="Tutup">×</button>
+                                    </div>
+                                    <input id="adminAttendanceCorrectionNim" type="hidden">
+                                    <input id="adminAttendanceCorrectionDate" type="hidden">
+                                    <label class="admin-correction-field" for="adminAttendanceCorrectionStatus">
+                                        Status baru
+                                        <select id="adminAttendanceCorrectionStatus" required>
+                                            <option value="" selected disabled>Pilih status baru</option>
+                                            <option value="Hadir">Hadir</option>
+                                            <option value="Izin">Izin</option>
+                                            <option value="Sakit">Sakit</option>
+                                            <option value="Alpha">Alpha</option>
+                                        </select>
+                                    </label>
+                                    <label class="admin-correction-field" for="adminAttendanceCorrectionReason">
+                                        Alasan koreksi
+                                        <textarea id="adminAttendanceCorrectionReason"
+                                            rows="4" minlength="5" maxlength="500" required
+                                            aria-describedby="adminAttendanceCorrectionHelp"></textarea>
+                                    </label>
+                                    <p id="adminAttendanceCorrectionHelp" class="admin-correction-help">
+                                        Jelaskan alasan perubahan status (5–500 karakter). Waktu masuk/pulang tetap mengikuti rekaman scan.
+                                    </p>
+                                    <p id="adminAttendanceCorrectionMessage" class="message" role="status"></p>
+                                    <div class="admin-modal-actions">
+                                        <button class="btn-primary" type="submit">Simpan koreksi</button>
+                                        <button class="btn-secondary" type="button"
+                                            data-close-attendance-correction>Batal</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
                         <section id="adminAttendance" class="admin-user-management admin-attendance-section">
                             <div class="section-header">
                                 <h3>Data Absensi Periode Aktif</h3>
@@ -2220,6 +2264,131 @@ if (btnBukaKamera) {
                 "change",
                 () => this.renderAdminDailyAttendance()
             );
+        }
+
+        const correctionTable =
+            document.getElementById("adminDailyAttendanceTable");
+        const correctionModal =
+            document.getElementById("adminAttendanceCorrectionModal");
+        const correctionForm =
+            document.getElementById("adminAttendanceCorrectionForm");
+        const correctionMessage =
+            document.getElementById("adminAttendanceCorrectionMessage");
+        const correctionNim =
+            document.getElementById("adminAttendanceCorrectionNim");
+        const correctionDate =
+            document.getElementById("adminAttendanceCorrectionDate");
+        const correctionStatus =
+            document.getElementById("adminAttendanceCorrectionStatus");
+        const correctionReason =
+            document.getElementById("adminAttendanceCorrectionReason");
+        let correctionTrigger = null;
+        if (
+            correctionTable &&
+            correctionModal &&
+            correctionForm &&
+            correctionMessage &&
+            correctionNim &&
+            correctionDate &&
+            correctionStatus &&
+            correctionReason
+        ) {
+            const closeCorrectionModal = () => {
+                correctionModal.classList.add("hidden");
+                if (correctionTrigger) {
+                    correctionTrigger.focus();
+                    correctionTrigger = null;
+                }
+            };
+
+            correctionTable.addEventListener("click", (event) => {
+                const button = event.target.closest("[data-correct-attendance]");
+                if (!button) return;
+
+                const record = (this.adminDailyAttendanceData?.records || [])
+                    .find((item) =>
+                        String(item.nim) === button.dataset.correctAttendance
+                    );
+                if (!record) return;
+
+                correctionTrigger = button;
+                correctionForm.reset();
+                correctionNim.value = record.nim;
+                correctionDate.value = record.tanggal;
+                Array.from(correctionStatus.options).forEach((option) => {
+                    if (option.value) {
+                        option.disabled = option.value === record.status;
+                    }
+                });
+                correctionStatus.value = "";
+                document.getElementById("adminAttendanceCorrectionParticipant")
+                    .textContent = `${record.nama} · ${record.nim}`;
+                document.getElementById("adminAttendanceCorrectionCurrent")
+                    .textContent = `Status saat ini: ${record.status}`;
+                correctionMessage.textContent = "";
+                correctionMessage.classList.remove("error", "success");
+                correctionModal.classList.remove("hidden");
+                correctionStatus.focus();
+            });
+
+            correctionModal.addEventListener("click", (event) => {
+                if (
+                    event.target === correctionModal ||
+                    event.target.closest("[data-close-attendance-correction]")
+                ) {
+                    closeCorrectionModal();
+                }
+            });
+
+            correctionForm.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                if (!correctionForm.reportValidity()) return;
+
+                const submitButton =
+                    correctionForm.querySelector('button[type="submit"]');
+                submitButton.disabled = true;
+                correctionMessage.textContent = "Menyimpan koreksi...";
+                correctionMessage.classList.remove("error", "success");
+
+                try {
+                    const result = await apiRequest(
+                        "correct_attendance_status",
+                        {
+                            nim: correctionNim.value,
+                            date: correctionDate.value,
+                            status: correctionStatus.value,
+                            reason: correctionReason.value.trim()
+                        }
+                    );
+                    if (!result || !result.status) {
+                        throw new Error(
+                            result && result.message
+                                ? result.message
+                                : "Koreksi status gagal disimpan."
+                        );
+                    }
+
+                    correctionModal.classList.add("hidden");
+                    correctionForm.reset();
+                    correctionTrigger = null;
+                    const refreshed = await this.loadAdminDailyAttendance();
+                    const dailyMessage =
+                        document.getElementById("adminDailyAttendanceMessage");
+                    if (dailyMessage) {
+                        dailyMessage.textContent = refreshed
+                            ? result.message
+                            : "Koreksi tersimpan, tetapi riwayat gagal dimuat ulang. Klik Tampilkan untuk mencoba lagi.";
+                        dailyMessage.classList.toggle("success", refreshed);
+                        dailyMessage.classList.toggle("error", !refreshed);
+                    }
+                } catch (error) {
+                    correctionMessage.textContent =
+                        error.message || "Koreksi status gagal disimpan.";
+                    correctionMessage.classList.add("error");
+                } finally {
+                    submitButton.disabled = false;
+                }
+            });
         }
 
         const adminLeaveRequests =
@@ -2574,6 +2743,7 @@ if (btnBukaKamera) {
                 ? "Hari kerja. User terdaftar tanpa catatan Hadir, Izin, atau Sakit dihitung Alpha. Hari libur nasional belum dikecualikan."
                 : "Akhir pekan. Alpha tidak dihitung; status ditampilkan sebagai Libur.";
             this.renderAdminDailyAttendance();
+            return true;
         } catch (error) {
             this.adminDailyAttendanceData = null;
             summary.innerHTML = "";
@@ -2598,6 +2768,7 @@ if (btnBukaKamera) {
                 `;
             }
             this.renderAdminHomeStats();
+            return false;
         }
     },
 
@@ -2643,7 +2814,9 @@ if (btnBukaKamera) {
                 allRecords.filter((record) =>
                     (selectedStatus === "Semua" || record.status === selectedStatus) &&
                     matchesSearch(record)
-                )
+                ),
+                undefined,
+                data.isWorkday
             );
         }
         if (homeTable && homeStatusFilter) {
@@ -2668,7 +2841,7 @@ if (btnBukaKamera) {
         this.renderAdminHomeStats();
     },
 
-    renderAdminAttendanceTable: function (container, records, limit) {
+    renderAdminAttendanceTable: function (container, records, limit, canCorrect) {
         if (!container) return;
         if (!records.length) {
             container.innerHTML =
@@ -2689,6 +2862,20 @@ if (btnBukaKamera) {
                     <span class="attendance-status status-${String(record.status || "").toLowerCase().replace(/[^a-z]/g, "")}">
                         ${this.escape(record.status)}
                     </span>
+                    ${canCorrect && record.correctionReason
+                        ? `<small class="attendance-correction-note">
+                            Alasan: ${this.escape(record.correctionReason)}
+                            ${record.correctedBy
+                                ? `<span>Dikoreksi admin ${this.escape(record.correctedBy)}</span>`
+                                : ""}
+                        </small>`
+                        : ""}
+                    ${canCorrect && ["Hadir", "Izin", "Sakit", "Alpha"].includes(record.status)
+                        ? `<button class="admin-attendance-correction-button" type="button"
+                            data-correct-attendance="${this.escape(record.nim)}">
+                            Ubah status
+                        </button>`
+                        : ""}
                 </td>
             </tr>
         `).join("");

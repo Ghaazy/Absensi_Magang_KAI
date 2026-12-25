@@ -832,6 +832,46 @@ async function reviewLeaveRequest(body) {
     });
 }
 
+async function correctAttendanceStatus(body) {
+    const admin = await requireAdmin(body);
+    const nim = String(body.nim || "").trim();
+    const date = String(body.date || "").trim();
+    const status = String(body.status || "");
+    const reason = String(body.reason || "").trim();
+    const parsedDate = /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? new Date(date + "T00:00:00Z")
+        : null;
+
+    if (!nim || nim.length > 100) {
+        throw apiError("Peserta tidak valid.");
+    }
+    if (
+        !parsedDate ||
+        !Number.isFinite(parsedDate.getTime()) ||
+        parsedDate.toISOString().slice(0, 10) !== date ||
+        date > getWibToday()
+    ) {
+        throw apiError("Tanggal absensi tidak valid.");
+    }
+    if (!["Hadir", "Izin", "Sakit", "Alpha"].includes(status)) {
+        throw apiError("Status absensi tidak valid.");
+    }
+    if (reason.length < 5 || reason.length > 500) {
+        throw apiError("Alasan koreksi harus 5 sampai 500 karakter.");
+    }
+
+    return databaseRequest("rpc/correct_attendance_status", {
+        method: "POST",
+        body: JSON.stringify({
+            p_nim: nim,
+            p_date: date,
+            p_status: status,
+            p_reason: reason,
+            p_admin_nim: admin.nim
+        })
+    });
+}
+
 async function getLeaveEvidenceUrl(body) {
     const session = await requireSession(body);
     const id = Number(body.id);
@@ -974,7 +1014,7 @@ async function getDailyAttendanceSummary(body) {
 
     const weekday = new Date(date + "T00:00:00Z").getUTCDay();
     const isWorkday = weekday >= 1 && weekday <= 5;
-    const [users, attendance] = await Promise.all([
+    const [users, attendance, corrections] = await Promise.all([
         selectAllRows("users", {
             select: "nim,nama,divisi,tanggal_daftar",
             role: "eq.user",
@@ -983,20 +1023,36 @@ async function getDailyAttendanceSummary(body) {
         selectAllRows("attendance", {
             select: "nim,nama,tanggal,jam_masuk,jam_pulang,status",
             tanggal: "eq." + date
+        }),
+        selectAllRows("attendance_status_corrections", {
+            select: "id,nim,status_sesudah,alasan,admin_nim,created_at",
+            tanggal: "eq." + date,
+            order: "created_at.desc,id.desc"
         })
     ]);
 
     const attendanceByNim = new Map(
         attendance.map((row) => [row.nim, row])
     );
+    const correctionByNim = new Map();
+    corrections.forEach((correction) => {
+        if (!correctionByNim.has(correction.nim)) {
+            correctionByNim.set(correction.nim, correction);
+        }
+    });
     const records = users.map((user) => {
         const attendanceRow = attendanceByNim.get(user.nim);
+        const correction = correctionByNim.get(user.nim);
         const status = getDailyAttendanceStatus(
             user,
             date,
             isWorkday,
             attendanceRow
         );
+        const currentCorrection =
+            correction && correction.status_sesudah === status
+                ? correction
+                : null;
 
         return {
             nim: user.nim,
@@ -1005,7 +1061,9 @@ async function getDailyAttendanceSummary(body) {
             tanggal: date,
             jamMasuk: attendanceRow && attendanceRow.jam_masuk || "",
             jamPulang: attendanceRow && attendanceRow.jam_pulang || "",
-            status
+            status,
+            correctionReason: currentCorrection && currentCorrection.alasan || "",
+            correctedBy: currentCorrection && currentCorrection.admin_nim || ""
         };
     });
 
@@ -1159,6 +1217,8 @@ async function route(body) {
             return listLeaveRequests(body);
         case "review_leave_request":
             return reviewLeaveRequest(body);
+        case "correct_attendance_status":
+            return correctAttendanceStatus(body);
         case "leave_evidence_url":
             return getLeaveEvidenceUrl(body);
         case "riwayat":

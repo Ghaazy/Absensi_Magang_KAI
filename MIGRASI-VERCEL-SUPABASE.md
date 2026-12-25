@@ -5,7 +5,7 @@ Perubahan ini menggantikan API Apps Script dan Google Sheets. Frontend memanggil
 ## 1. Siapkan Supabase
 
 1. Buat project baru di [Supabase](https://supabase.com/).
-2. Buka **SQL Editor**, lalu jalankan isi `supabase/migrations/20261203000000_initial_schema.sql`. Untuk menambahkan fitur izin, jalankan juga `supabase/migrations/20261203010000_leave_requests.sql` setelahnya.
+2. Buka **SQL Editor**, lalu jalankan isi `supabase/migrations/20261203000000_initial_schema.sql`. Jika menggunakan fitur pengajuan izin, jalankan juga `supabase/migrations/20261203010000_leave_requests.sql`. Untuk koreksi status absensi, jalankan `supabase/migrations/20261203020000_attendance_status_corrections.sql` setelah skema awal.
 3. Simpan **Project URL** dan **service_role key** dari **Project Settings → API**. Jangan masukkan service-role key ke kode frontend, commit, atau chat.
 4. Migrasikan data akun dan absensi setelah tabel dibuat. Panduan format data ada di bagian **Migrasi data** di bawah.
 
@@ -31,6 +31,8 @@ Jika absen menampilkan error bahwa kolom `jam_masuk` atau `jam_pulang` bertipe `
 - Setelah SQL dijalankan dan kode terbaru di-deploy ke Vercel, refresh aplikasi. Bukti disimpan di bucket privat dan hanya dapat dibuka oleh pemilik pengajuan atau admin melalui tautan sementara.
 
 Dashboard admin juga memiliki **Riwayat Kehadiran Harian** dengan filter tanggal/status dan ringkasan Hadir, Izin, Sakit, serta Alpha. Alpha dihitung untuk Senin–Jumat bagi akun yang sudah terdaftar pada tanggal tersebut; akhir pekan dan hari libur nasional tidak diperhitungkan otomatis.
+
+Admin dapat mengoreksi status Hadir, Izin, Sakit, atau Alpha pada hari kerja melalui tabel **Absensi Harian**. Setiap perubahan memerlukan alasan 5–500 karakter dan tersimpan sebagai riwayat koreksi bersama akun admin dan waktu perubahan. Koreksi status tidak mengubah waktu masuk/pulang hasil scan. Jalankan migrasi `supabase/migrations/20261203020000_attendance_status_corrections.sql` di Supabase SQL Editor sebelum menggunakan fitur ini.
 
 Di bagian **Kelola Akun User**, admin dapat menjadikan akun user sebagai admin. Akun yang dipromosikan harus login kembali; akun admin yang sudah dipromosikan ditampilkan sebagai admin dan tidak dapat diubah/dihapus dari daftar user.
 
