@@ -411,15 +411,15 @@ const Dashboard = {
                     : "Halo, " + user.nama;
         }
 
+        this.restoreDashboardHeader();
+
         if (user.mustChangePassword) {
-            this.restoreDashboardHeader();
             this.showTemporaryPasswordChange(user);
             return;
         }
 
         if (user.role === "admin") {
 
-            this.restoreDashboardHeader();
             await this.showAdmin(user);
 
         } else {
@@ -720,16 +720,7 @@ const Dashboard = {
             </div>
         `;
 
-        const logoutButton = document.getElementById("logoutButton");
-        if (logoutButton) {
-            logoutButton.classList.add("user-logout");
-            logoutButton.setAttribute("aria-label", "Logout");
-            logoutButton.innerHTML = `
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
-                <span>Logout</span>
-            `;
-            document.getElementById("userLogoutSlot").appendChild(logoutButton);
-        }
+        this.moveLogoutToSidebar("userLogoutSlot", "user-logout");
 
         content.querySelectorAll("[data-user-view]").forEach((button) => {
             button.addEventListener("click", () => {
@@ -982,10 +973,24 @@ if (btnBukaKamera) {
         const logoutButton = document.getElementById("logoutButton");
         const dashboardHeader = document.querySelector(".dashboard-header");
         if (logoutButton && dashboardHeader) {
-            logoutButton.classList.remove("user-logout");
+            logoutButton.classList.remove("user-logout", "admin-logout");
             logoutButton.textContent = "Logout";
             dashboardHeader.appendChild(logoutButton);
         }
+    },
+
+    moveLogoutToSidebar: function (slotId, logoutClass) {
+        const logoutButton = document.getElementById("logoutButton");
+        const slot = document.getElementById(slotId);
+        if (!logoutButton || !slot) return;
+
+        logoutButton.classList.add(logoutClass);
+        logoutButton.setAttribute("aria-label", "Logout");
+        logoutButton.innerHTML = `
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
+            <span>Logout</span>
+        `;
+        slot.appendChild(logoutButton);
     },
 
 
@@ -1673,6 +1678,7 @@ if (btnBukaKamera) {
                             <span>Pengajuan Izin</span>
                         </button>
                     </nav>
+                    <div id="adminLogoutSlot" class="admin-sidebar-footer"></div>
                 </aside>
 
                 <main class="admin-main">
@@ -1955,6 +1961,8 @@ if (btnBukaKamera) {
                 </main>
             </div>
         `;
+
+        this.moveLogoutToSidebar("adminLogoutSlot", "admin-logout");
 
         const homeDateLine =
             document.getElementById("adminHomeDateLine");

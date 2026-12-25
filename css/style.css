@@ -559,11 +559,12 @@ button {
 .admin-sidebar {
     position: sticky;
     top: 0;
+    display: flex;
+    flex-direction: column;
     align-self: start;
-    height: calc(100vh - 76px);
+    height: calc(100vh - 106px);
     min-height: 520px;
-    background: #ffffff;
-    border-right: 1px solid #e2e8f0;
+    background: #153b63;
 }
 
 .admin-sidebar-brand {
@@ -572,11 +573,11 @@ button {
     gap: 11px;
     min-height: 76px;
     padding: 14px 22px;
-    color: #0f4c81;
+    color: #ffffff;
     font-size: 1.05rem;
     font-weight: 800;
     text-decoration: none;
-    border-bottom: 1px solid #edf1f5;
+    border-bottom: 1px solid #315679;
 }
 
 .admin-sidebar-brand img {
@@ -596,7 +597,7 @@ button {
     border: 0;
     border-radius: 9px;
     background: transparent;
-    color: #475569;
+    color: #d8e2ee;
     font: inherit;
     font-weight: 700;
     text-align: left;
@@ -605,14 +606,54 @@ button {
 
 .admin-navigation button:hover,
 .admin-navigation button.is-active {
-    background: #eaf2f9;
-    color: #0f4c81;
+    background: #ffffff;
+    color: #153b63;
 }
 
 .admin-navigation svg {
     width: 21px;
     height: 21px;
     flex: 0 0 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.admin-sidebar-footer {
+    margin-top: auto;
+    padding: 12px 14px;
+}
+
+.btn-logout.admin-logout,
+.btn-logout.user-logout {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px;
+    border: 0;
+    border-radius: 8px;
+    background: #24496f;
+    color: #ffffff;
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+}
+
+.btn-logout.admin-logout:hover,
+.btn-logout.user-logout:hover {
+    background: #315a82;
+}
+
+.btn-logout.admin-logout svg,
+.btn-logout.user-logout svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -1775,7 +1816,8 @@ button {
     }
 
     .admin-sidebar-brand span,
-    .admin-navigation button span {
+    .admin-navigation button span,
+    .btn-logout.admin-logout span {
         display: none;
     }
 
@@ -1786,6 +1828,15 @@ button {
     .admin-navigation button {
         justify-content: center;
         padding: 12px 8px;
+    }
+
+    .admin-sidebar-footer {
+        padding: 12px 8px;
+    }
+
+    .btn-logout.admin-logout {
+        justify-content: center;
+        padding: 11px 8px;
     }
 
     .admin-main {
@@ -2361,27 +2412,6 @@ td {
 
 .user-sidebar-footer {
     margin-top: auto;
-}
-
-.btn-logout.user-logout {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 9px;
-    width: 100%;
-    min-height: 40px;
-    padding: 9px;
-    border: 0;
-    border-radius: 8px;
-    background: #24496f;
-    color: #fff;
-    font: inherit;
-    font-size: 0.8rem;
-    text-align: left;
-}
-
-.btn-logout.user-logout:hover {
-    background: #315a82;
 }
 
 .user-main {
