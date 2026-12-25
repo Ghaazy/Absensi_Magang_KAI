@@ -406,12 +406,14 @@ const Dashboard = {
         }
 
         if (user.mustChangePassword) {
+            this.restoreDashboardHeader();
             this.showTemporaryPasswordChange(user);
             return;
         }
 
         if (user.role === "admin") {
 
+            this.restoreDashboardHeader();
             await this.showAdmin(user);
 
         } else {
@@ -432,6 +434,8 @@ const Dashboard = {
         }
 
         content.classList.remove("admin-dashboard-content");
+        document.getElementById("dashboardPage")
+            .classList.remove("user-dashboard-page");
 
         content.innerHTML = `
             <section class="password-change-card">
@@ -543,227 +547,176 @@ const Dashboard = {
         }
 
         content.classList.remove("admin-dashboard-content");
+        content.classList.add("user-dashboard-content");
+        document.getElementById("dashboardPage")
+            .classList.add("user-dashboard-page");
 
         content.innerHTML = `
+            <div class="user-layout">
+                <aside class="user-sidebar">
+                    <a class="user-sidebar-brand" href="#" aria-label="Absensi Magang KAI">
+                        <img src="assets/kai-logo.jpeg" alt="">
+                        <span><strong>Absensi Magang</strong><small>PT Kereta Api Indonesia</small></span>
+                    </a>
+                    <nav class="user-navigation" aria-label="Navigasi pengguna">
+                        <button class="is-active" type="button" data-user-view="home" aria-current="page">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+                            <span>Beranda</span>
+                        </button>
+                        <button type="button" data-user-view="leave">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v5h5M10 12h6M10 16h6"/></svg>
+                            <span>Pengajuan Izin</span>
+                        </button>
+                        <button type="button" data-user-view="history">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>
+                            <span>Riwayat Absensi</span>
+                        </button>
+                    </nav>
+                    <div id="userLogoutSlot" class="user-sidebar-footer"></div>
+                </aside>
 
-            <!-- ==============================
-                 DATA USER
-            =============================== -->
+                <main class="user-main">
+                    <header class="user-page-heading">
+                        <div>
+                            <h1 id="userViewHeading">Beranda</h1>
+                            <p>Halo, ${this.escape(user.nama)}</p>
+                        </div>
+                    </header>
 
-            <div class="user-info">
+                    <section class="user-clock-card" aria-label="Waktu saat ini di WIB">
+                        <div>
+                            <p class="user-clock-label">Waktu saat ini (WIB)</p>
+                            <time id="userClockTime" class="user-clock-time"></time>
+                        </div>
+                        <p id="userClockDate" class="user-clock-date"></p>
+                    </section>
 
-                <h3>Data Pengguna</h3>
+                    <section class="user-view-panel" data-user-panel="home">
+                        <div class="user-home-grid">
+                            <div class="user-home-primary">
+                                <section class="attendance-card user-home-card">
+                                    <div class="user-card-heading">
+                                        <h2>Absensi hari ini</h2>
+                                        <span class="user-status-badge">Hari ini</span>
+                                    </div>
+                                    <div id="todayStatus">Memeriksa status absensi...</div>
+                                    <div class="attendance-buttons">
+                                        <button id="btnAbsenMasuk" class="btn-attendance" type="button">Absen Masuk</button>
+                                        <button id="btnAbsenPulang" class="btn-attendance" type="button">Absen Pulang</button>
+                                    </div>
+                                    <p id="attendanceMessage" class="message" role="status"></p>
+                                </section>
 
-                <p>
-                    <strong>Nama:</strong>
-                    ${this.escape(user.nama)}
-                </p>
+                                <section class="attendance-card user-home-card user-scanner-card">
+                                    <div class="user-card-heading">
+                                        <h2>Scan QR absensi</h2>
+                                        <button id="btnBukaKamera" class="btn-primary user-camera-button" type="button">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8"/></svg>
+                                            Buka Kamera
+                                        </button>
+                                    </div>
+                                    <p class="user-card-help">Scan QR Masuk saat datang dan QR Pulang saat selesai.</p>
+                                    <div id="qrReader"></div>
+                                    <div id="scanResult" class="message">Kamera akan tampil di sini.</div>
+                                </section>
+                            </div>
 
-                <p>
-                    <strong>NIM:</strong>
-                    ${this.escape(user.nim)}
-                </p>
+                            <aside class="user-home-secondary">
+                                <section class="user-profile-card">
+                                    <h2>Data pengguna</h2>
+                                    <dl>
+                                        <div><dt>Nama</dt><dd>${this.escape(user.nama)}</dd></div>
+                                        <div><dt>NIM</dt><dd>${this.escape(user.nim)}</dd></div>
+                                        <div><dt>Divisi</dt><dd>${this.escape(user.divisi || "-")}</dd></div>
+                                    </dl>
+                                </section>
+                            </aside>
+                        </div>
+                    </section>
 
-                <p>
-                    <strong>Divisi:</strong>
-                    ${this.escape(
-                        user.divisi || "-"
-                    )}
-                </p>
+                    <section class="user-view-panel hidden" data-user-panel="leave">
+                        <section class="history-card leave-request-card">
+                            <h2>Pengajuan Izin</h2>
+                            <p class="leave-request-help">
+                                Ajukan izin sakit atau keperluan untuk satu hari. Pengajuan akan diperiksa admin.
+                            </p>
+                            <form id="leaveRequestForm">
+                                <div class="form-group">
+                                    <label for="leaveType">Jenis izin</label>
+                                    <select id="leaveType" name="type" required>
+                                        <option value="sakit">Sakit</option>
+                                        <option value="keperluan">Ada keperluan</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="leaveDate">Tanggal izin</label>
+                                    <input id="leaveDate" name="date" type="date" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="leaveReason">Alasan</label>
+                                    <textarea id="leaveReason" name="reason" minlength="5"
+                                        maxlength="1000" rows="3" required></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label for="leaveEvidence">Bukti (opsional: JPG, PNG, WEBP, PDF; maksimal 3 MB)</label>
+                                    <input id="leaveEvidence" name="evidence" type="file"
+                                        accept="image/jpeg,image/png,image/webp,application/pdf">
+                                </div>
+                                <button class="btn-primary" type="submit">Kirim Pengajuan</button>
+                            </form>
+                            <p id="leaveRequestMessage" class="message" role="status"></p>
+                            <div class="section-header">
+                                <h3>Pengajuan Saya</h3>
+                                <button id="btnRefreshLeaveRequests" class="btn-secondary" type="button">Refresh</button>
+                            </div>
+                            <div id="myLeaveRequests">Memuat pengajuan izin...</div>
+                        </section>
+                    </section>
 
-                <p>
-                    <strong>Role:</strong>
-                    ${this.escape(
-                        user.role || "user"
-                    )}
-                </p>
-
+                    <section class="user-view-panel hidden" data-user-panel="history">
+                        <div class="history-card">
+                            <div class="section-header">
+                                <h2>Riwayat Absensi</h2>
+                                <button id="btnRefreshHistory" class="btn-secondary" type="button">Refresh</button>
+                            </div>
+                            <div id="historyContainer">Memuat riwayat...</div>
+                        </div>
+                    </section>
+                </main>
             </div>
-
-            <section class="user-clock-card" aria-label="Waktu saat ini di WIB">
-                <div>
-                    <p class="user-clock-label">Waktu saat ini (WIB)</p>
-                    <time id="userClockTime" class="user-clock-time"></time>
-                </div>
-                <p id="userClockDate" class="user-clock-date"></p>
-            </section>
-
-
-            <!-- ==============================
-                 SCANNER + ABSENSI
-            =============================== -->
-
-            <div class="attendance-card">
-
-                <h3>
-                    Scan QR Absensi
-                </h3>
-
-                <p>
-                    Arahkan kamera ke QR Code
-                    absensi.
-                </p>
-
-
-                <div
-                    style="
-                        display:flex;
-                        justify-content:center;
-                        margin:12px 0;
-                    "
-                >
-                    <button
-                        id="btnBukaKamera"
-                        class="btn-secondary"
-                        type="button"
-                    >
-                        Buka Kamera
-                    </button>
-                </div>
-
-
-                <!-- QR READER -->
-
-                <div
-                    id="qrReader"
-                    style="
-                        width:100%;
-                        max-width:400px;
-                        margin:15px auto;
-                    "
-                ></div>
-
-
-                <!-- HASIL SCAN -->
-
-                <div
-                    id="scanResult"
-                    class="message"
-                >
-                    Silakan scan QR Code.
-                </div>
-
-
-                <!-- STATUS ABSENSI -->
-
-                <h3 style="margin-top:20px;">
-                    Absensi Hari Ini
-                </h3>
-
-
-                <div id="todayStatus">
-
-                    Memeriksa status absensi...
-
-                </div>
-
-
-                <!-- TOMBOL ABSEN -->
-
-                <div class="attendance-buttons">
-
-                    <button
-                        id="btnAbsenMasuk"
-                        class="btn-attendance"
-                        type="button"
-                    >
-                        Absen Masuk
-                    </button>
-
-
-                    <button
-                        id="btnAbsenPulang"
-                        class="btn-attendance"
-                        type="button"
-                    >
-                        Absen Pulang
-                    </button>
-
-                </div>
-
-
-                <!-- PESAN -->
-
-                <p
-                    id="attendanceMessage"
-                    class="message"
-                ></p>
-
-            </div>
-
-            <section class="history-card leave-request-card">
-                <h3>Pengajuan Izin</h3>
-                <p class="leave-request-help">
-                    Ajukan izin sakit atau keperluan untuk satu hari. Pengajuan akan diperiksa admin.
-                </p>
-                <form id="leaveRequestForm">
-                    <div class="form-group">
-                        <label for="leaveType">Jenis izin</label>
-                        <select id="leaveType" name="type" required>
-                            <option value="sakit">Sakit</option>
-                            <option value="keperluan">Ada keperluan</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="leaveDate">Tanggal izin</label>
-                        <input id="leaveDate" name="date" type="date" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="leaveReason">Alasan</label>
-                        <textarea id="leaveReason" name="reason" minlength="5"
-                            maxlength="1000" rows="3" required></textarea>
-                    </div>
-                    <div class="form-group">
-                        <label for="leaveEvidence">Bukti (opsional: JPG, PNG, WEBP, PDF; maksimal 3 MB)</label>
-                        <input id="leaveEvidence" name="evidence" type="file"
-                            accept="image/jpeg,image/png,image/webp,application/pdf">
-                    </div>
-                    <button class="btn-primary" type="submit">Kirim Pengajuan</button>
-                </form>
-                <p id="leaveRequestMessage" class="message" role="status"></p>
-                <div class="section-header">
-                    <h4>Pengajuan Saya</h4>
-                    <button id="btnRefreshLeaveRequests" class="btn-secondary" type="button">
-                        Refresh
-                    </button>
-                </div>
-                <div id="myLeaveRequests">Memuat pengajuan izin...</div>
-            </section>
-
-
-            <!-- ==============================
-                 RIWAYAT
-            =============================== -->
-
-            <div class="history-card">
-
-                <div class="section-header">
-
-                    <h3>
-                        Riwayat Absensi
-                    </h3>
-
-
-                    <button
-                        id="btnRefreshHistory"
-                        class="btn-secondary"
-                        type="button"
-                    >
-                        Refresh
-                    </button>
-
-                </div>
-
-
-                <div id="historyContainer">
-
-                    Memuat riwayat...
-
-                </div>
-
-            </div>
-
         `;
+
+        const logoutButton = document.getElementById("logoutButton");
+        if (logoutButton) {
+            logoutButton.classList.add("user-logout");
+            logoutButton.setAttribute("aria-label", "Logout");
+            logoutButton.innerHTML = `
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
+                <span>Logout</span>
+            `;
+            document.getElementById("userLogoutSlot").appendChild(logoutButton);
+        }
+
+        content.querySelectorAll("[data-user-view]").forEach((button) => {
+            button.addEventListener("click", () => {
+                const view = button.dataset.userView;
+                content.querySelectorAll("[data-user-view]").forEach((item) => {
+                    item.classList.toggle("is-active", item === button);
+                    if (item === button) {
+                        item.setAttribute("aria-current", "page");
+                    } else {
+                        item.removeAttribute("aria-current");
+                    }
+                });
+                content.querySelectorAll("[data-user-panel]").forEach((panel) => {
+                    panel.classList.toggle("hidden", panel.dataset.userPanel !== view);
+                });
+                const heading = document.getElementById("userViewHeading");
+                if (heading) {
+                    heading.textContent = button.querySelector("span").textContent;
+                }
+            });
+        });
 
         this.startUserClock();
 
@@ -979,6 +932,26 @@ if (btnBukaKamera) {
         await this.loadMyLeaveRequests();
 
 
+    },
+
+    restoreDashboardHeader: function () {
+        const dashboardPage = document.getElementById("dashboardPage");
+        if (dashboardPage) {
+            dashboardPage.classList.remove("user-dashboard-page");
+        }
+
+        const content = document.getElementById("dashboardContent");
+        if (content) {
+            content.classList.remove("user-dashboard-content");
+        }
+
+        const logoutButton = document.getElementById("logoutButton");
+        const dashboardHeader = document.querySelector(".dashboard-header");
+        if (logoutButton && dashboardHeader) {
+            logoutButton.classList.remove("user-logout");
+            logoutButton.textContent = "Logout";
+            dashboardHeader.appendChild(logoutButton);
+        }
     },
 
 

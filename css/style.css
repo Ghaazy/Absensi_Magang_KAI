@@ -2236,6 +2236,404 @@ td {
 }
 
 /* =========================================
+   USER DASHBOARD
+========================================= */
+
+#dashboardPage.user-dashboard-page {
+    align-items: stretch;
+    padding: 0;
+}
+
+.user-dashboard-page .dashboard {
+    width: 100%;
+    min-height: 100vh;
+}
+
+.user-dashboard-page .dashboard-header {
+    display: none;
+}
+
+.user-dashboard-content {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+.user-layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    min-height: 100vh;
+    background: #f2f4f8;
+}
+
+.user-sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    min-height: 480px;
+    padding: 14px 12px 12px;
+    background: #153b63;
+    color: #fff;
+}
+
+.user-sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    margin-bottom: 16px;
+    padding: 0 6px;
+    color: #fff;
+    text-decoration: none;
+}
+
+.user-sidebar-brand img {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 9px;
+    object-fit: cover;
+}
+
+.user-sidebar-brand span {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+.user-sidebar-brand strong {
+    font-size: 0.82rem;
+}
+
+.user-sidebar-brand small {
+    color: #c3d2e3;
+    font-size: 0.62rem;
+}
+
+.user-navigation {
+    display: grid;
+    gap: 6px;
+}
+
+.user-navigation button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 42px;
+    padding: 9px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #d8e2ee;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.user-navigation button:hover,
+.user-navigation button.is-active {
+    background: #fff;
+    color: #153b63;
+}
+
+.user-navigation svg,
+.user-logout svg,
+.user-camera-button svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.user-sidebar-footer {
+    margin-top: auto;
+}
+
+.btn-logout.user-logout {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    width: 100%;
+    min-height: 40px;
+    padding: 9px;
+    border: 0;
+    border-radius: 8px;
+    background: #24496f;
+    color: #fff;
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+}
+
+.btn-logout.user-logout:hover {
+    background: #315a82;
+}
+
+.user-main {
+    width: 100%;
+    max-width: 1480px;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 20px clamp(18px, 2.6vw, 36px) 36px;
+}
+
+.user-page-heading {
+    margin-bottom: 18px;
+}
+
+.user-page-heading h1 {
+    color: #202b3a;
+    font-size: 1.4rem;
+    text-align: left;
+}
+
+.user-page-heading p {
+    margin-top: 2px;
+    color: #758195;
+    font-size: 0.8rem;
+}
+
+.user-main .user-clock-card {
+    min-height: 82px;
+    margin-bottom: 12px;
+    padding: 13px 20px;
+    border-radius: 12px;
+    background: #153b63;
+    box-shadow: none;
+}
+
+.user-main .user-clock-time {
+    font-size: clamp(1.8rem, 3.2vw, 2.25rem);
+    line-height: 1;
+}
+
+.user-clock-date {
+    font-size: 0.82rem;
+}
+
+.user-home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(250px, 1fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.user-home-primary,
+.user-home-secondary {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
+.user-main .user-home-card,
+.user-profile-card {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid #e8edf3;
+    border-radius: 12px;
+    box-shadow: none;
+}
+
+.user-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.user-card-heading h2,
+.user-profile-card h2 {
+    color: #303b4b;
+    font-size: 0.95rem;
+}
+
+.user-status-badge {
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: #fff1c4;
+    color: #8a6500;
+    font-size: 0.66rem;
+    font-weight: 700;
+}
+
+#todayStatus {
+    min-height: 44px;
+    padding: 11px;
+    border: 1px solid #e7edf4;
+    border-radius: 9px;
+    background: #fbfcfe;
+    color: #536176;
+    font-size: 0.8rem;
+}
+
+.user-main .attendance-buttons {
+    margin-top: 10px;
+}
+
+.user-main .attendance-message {
+    margin-bottom: 0;
+}
+
+.user-card-help {
+    margin: 0 0 10px;
+    color: #758195;
+    font-size: 0.75rem;
+}
+
+.user-camera-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    padding: 9px 12px;
+    font-size: 0.75rem;
+}
+
+.user-camera-button svg {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+}
+
+#qrReader {
+    width: 100%;
+    min-height: 136px;
+    margin: 0 auto;
+    overflow: hidden;
+    border: 1px dashed #cbd8e8;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.user-scanner-card .message {
+    min-height: 0;
+    margin: 7px 0 0;
+    color: #758195;
+    font-size: 0.72rem;
+    font-weight: 400;
+}
+
+.user-profile-card dl {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.user-profile-card dl div {
+    display: grid;
+    gap: 3px;
+    padding: 9px 10px;
+    border: 1px solid #e8edf3;
+    border-radius: 9px;
+}
+
+.user-profile-card dt {
+    color: #758195;
+    font-size: 0.68rem;
+}
+
+.user-profile-card dd {
+    overflow-wrap: anywhere;
+    color: #263445;
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.user-view-panel > .history-card,
+.user-view-panel .leave-request-card {
+    max-width: 900px;
+    margin: 0;
+    border: 1px solid #e8edf3;
+    box-shadow: none;
+}
+
+.user-view-panel h2 {
+    color: #303b4b;
+}
+
+@media (max-width: 760px) {
+    .user-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .user-sidebar {
+        position: relative;
+        height: auto;
+        min-height: 0;
+        padding: 10px 12px;
+    }
+
+    .user-sidebar-brand {
+        max-width: calc(100% - 76px);
+        margin-bottom: 8px;
+    }
+
+    .user-navigation {
+        display: flex;
+        gap: 5px;
+        overflow-x: auto;
+    }
+
+    .user-navigation button {
+        flex: 0 0 auto;
+        width: auto;
+        min-height: 38px;
+        padding: 8px 10px;
+    }
+
+    .user-sidebar-footer {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        width: auto;
+    }
+
+    .btn-logout.user-logout {
+        width: auto;
+        min-height: 34px;
+        padding: 7px 9px;
+    }
+
+    .btn-logout.user-logout span {
+        display: none;
+    }
+
+    .user-home-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .user-main {
+        padding-top: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .user-main .user-clock-card {
+        padding: 13px 15px;
+    }
+
+    .user-card-heading {
+        align-items: flex-start;
+    }
+
+    .user-main .attendance-buttons {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* =========================================
    TOMBOL ABSEN MASUK & PULANG
 ========================================= */
 
