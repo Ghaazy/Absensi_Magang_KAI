@@ -515,6 +515,13 @@ button {
     text-transform: capitalize;
 }
 
+.user-clock-user {
+    margin-top: 3px;
+    color: #d3dfeb;
+    font-size: 0.7rem;
+    text-align: right;
+}
+
 
 .admin-qr-controls {
 
@@ -2233,6 +2240,10 @@ td {
         text-align: left;
     }
 
+    .user-clock-user {
+        text-align: left;
+    }
+
 }
 
 /* =========================================
@@ -2290,12 +2301,17 @@ td {
     text-decoration: none;
 }
 
-.user-sidebar-brand img {
+.user-brand-mark {
+    display: grid;
+    place-items: center;
     width: 34px;
     height: 34px;
     flex: 0 0 34px;
+    background: #f36b21;
     border-radius: 9px;
-    object-fit: cover;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 800;
 }
 
 .user-sidebar-brand span {
@@ -2424,7 +2440,7 @@ td {
 
 .user-home-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(250px, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
     gap: 12px;
 }
@@ -2442,6 +2458,7 @@ td {
     padding: 16px;
     border: 1px solid #e8edf3;
     border-radius: 12px;
+    background: #fff;
     box-shadow: none;
 }
 
@@ -2459,6 +2476,31 @@ td {
     font-size: 0.95rem;
 }
 
+.user-today-times {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.user-today-times > div {
+    display: grid;
+    gap: 4px;
+    min-height: 54px;
+    padding: 9px 10px;
+    border: 1px solid #e8edf3;
+    border-radius: 9px;
+}
+
+.user-today-times span {
+    color: #758195;
+    font-size: 0.68rem;
+}
+
+.user-today-times strong {
+    color: #263445;
+    font-size: 0.85rem;
+}
+
 .user-status-badge {
     padding: 4px 9px;
     border-radius: 999px;
@@ -2468,14 +2510,89 @@ td {
     font-weight: 700;
 }
 
-#todayStatus {
-    min-height: 44px;
-    padding: 11px;
-    border: 1px solid #e7edf4;
+.user-month-summary {
+    margin: 0;
+    padding: 16px;
+    border: 1px solid #e8edf3;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.user-month-summary h2 {
+    margin-bottom: 12px;
+    color: #303b4b;
+    font-size: 0.95rem;
+}
+
+.user-month-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.user-month-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 60px;
+    padding: 9px 10px;
+    border: 1px solid #e8edf3;
     border-radius: 9px;
-    background: #fbfcfe;
-    color: #536176;
-    font-size: 0.8rem;
+}
+
+.user-month-stat strong {
+    color: #183d64;
+    font-size: 1.3rem;
+    line-height: 1.1;
+}
+
+.user-month-stat span {
+    color: #758195;
+    font-size: 0.68rem;
+}
+
+.user-month-stat.stat-present strong {
+    color: #07804c;
+}
+
+.user-month-stat.stat-leave strong {
+    color: #183d64;
+}
+
+.user-month-stat.stat-sick strong {
+    color: #a56a00;
+}
+
+.user-month-stat.stat-absent strong {
+    color: #c52d25;
+}
+
+.user-month-progress {
+    height: 7px;
+    margin-top: 9px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e4ebf6;
+}
+
+.user-month-progress span {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: #07804c;
+    transition: width 0.2s ease;
+}
+
+.user-month-summary-note {
+    margin-top: 7px;
+    color: #758195;
+    font-size: 0.69rem;
+    line-height: 1.4;
+}
+
+.user-month-summary-note.error {
+    color: #b42318;
 }
 
 .user-main .attendance-buttons {

@@ -298,6 +298,7 @@ function publicUser(row) {
         nama: row.nama,
         email: row.email || "",
         divisi: row.divisi || "",
+        tanggalDaftar: row.tanggal_daftar || "",
         role: row.role || "user",
         mustChangePassword: Boolean(row.must_change_password),
         sessionVersion: Number(row.session_version || 0)

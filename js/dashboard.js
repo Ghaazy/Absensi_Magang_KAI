@@ -12,6 +12,11 @@ const Dashboard = {
     qrVisibilityHandler: null,
     userClockTimer: null,
     userClockVisibilityHandler: null,
+    userMonthlyAttendanceData: null,
+    userMonthlyLeaveRequestsData: null,
+    userMonthlyAttendanceError: "",
+    userMonthlyLeaveRequestsError: "",
+    userMonthlyRegistrationDate: "",
     adminHistoryData: [],
     adminDailyAttendanceData: null,
     adminUser: null,
@@ -87,6 +92,7 @@ const Dashboard = {
 
 
             this.scannedQR = "";
+            this.setUserAttendanceActionsVisible(false);
 
             if (message) {
 
@@ -550,12 +556,18 @@ const Dashboard = {
         content.classList.add("user-dashboard-content");
         document.getElementById("dashboardPage")
             .classList.add("user-dashboard-page");
+        this.userMonthlyAttendanceData = null;
+        this.userMonthlyLeaveRequestsData = null;
+        this.userMonthlyAttendanceError = "";
+        this.userMonthlyLeaveRequestsError = "";
+        this.userMonthlyRegistrationDate =
+            String(user.tanggalDaftar || "").slice(0, 10);
 
         content.innerHTML = `
             <div class="user-layout">
                 <aside class="user-sidebar">
                     <a class="user-sidebar-brand" href="#" aria-label="Absensi Magang KAI">
-                        <img src="assets/kai-logo.jpeg" alt="">
+                        <span class="user-brand-mark" aria-hidden="true">KAI</span>
                         <span><strong>Absensi Magang</strong><small>PT Kereta Api Indonesia</small></span>
                     </a>
                     <nav class="user-navigation" aria-label="Navigasi pengguna">
@@ -588,23 +600,36 @@ const Dashboard = {
                             <p class="user-clock-label">Waktu saat ini (WIB)</p>
                             <time id="userClockTime" class="user-clock-time"></time>
                         </div>
-                        <p id="userClockDate" class="user-clock-date"></p>
+                        <div class="user-clock-date-wrap">
+                            <p id="userClockDate" class="user-clock-date"></p>
+                            <p class="user-clock-user">
+                                ${this.escape(user.nama)} · NIM ${this.escape(user.nim)} · ${this.escape(user.divisi || "-")}
+                            </p>
+                        </div>
                     </section>
 
                     <section class="user-view-panel" data-user-panel="home">
                         <div class="user-home-grid">
                             <div class="user-home-primary">
+                                <section class="user-profile-card">
+                                    <h2>Data pengguna</h2>
+                                    <dl>
+                                        <div><dt>Nama</dt><dd>${this.escape(user.nama)}</dd></div>
+                                        <div><dt>NIM</dt><dd>${this.escape(user.nim)}</dd></div>
+                                        <div><dt>Divisi</dt><dd>${this.escape(user.divisi || "-")}</dd></div>
+                                    </dl>
+                                </section>
+
                                 <section class="attendance-card user-home-card">
                                     <div class="user-card-heading">
                                         <h2>Absensi hari ini</h2>
-                                        <span class="user-status-badge">Hari ini</span>
+                                        <span id="userTodayStatusBadge" class="user-status-badge">Belum absen</span>
                                     </div>
-                                    <div id="todayStatus">Memeriksa status absensi...</div>
-                                    <div class="attendance-buttons">
-                                        <button id="btnAbsenMasuk" class="btn-attendance" type="button">Absen Masuk</button>
-                                        <button id="btnAbsenPulang" class="btn-attendance" type="button">Absen Pulang</button>
+                                    <div class="user-today-times">
+                                        <div><span>Masuk</span><strong id="userTodayCheckIn">-</strong></div>
+                                        <div><span>Pulang</span><strong id="userTodayCheckOut">-</strong></div>
                                     </div>
-                                    <p id="attendanceMessage" class="message" role="status"></p>
+                                    <p class="user-card-help">Scan QR Masuk untuk memulai absensi hari ini.</p>
                                 </section>
 
                                 <section class="attendance-card user-home-card user-scanner-card">
@@ -618,17 +643,31 @@ const Dashboard = {
                                     <p class="user-card-help">Scan QR Masuk saat datang dan QR Pulang saat selesai.</p>
                                     <div id="qrReader"></div>
                                     <div id="scanResult" class="message">Kamera akan tampil di sini.</div>
+                                    <div id="userAttendanceActions" class="attendance-buttons hidden">
+                                        <button id="btnAbsenMasuk" class="btn-attendance" type="button">Absen Masuk</button>
+                                        <button id="btnAbsenPulang" class="btn-attendance" type="button">Absen Pulang</button>
+                                    </div>
+                                    <p id="attendanceMessage" class="message" role="status"></p>
                                 </section>
                             </div>
 
                             <aside class="user-home-secondary">
-                                <section class="user-profile-card">
-                                    <h2>Data pengguna</h2>
-                                    <dl>
-                                        <div><dt>Nama</dt><dd>${this.escape(user.nama)}</dd></div>
-                                        <div><dt>NIM</dt><dd>${this.escape(user.nim)}</dd></div>
-                                        <div><dt>Divisi</dt><dd>${this.escape(user.divisi || "-")}</dd></div>
-                                    </dl>
+                                <section class="user-month-summary">
+                                    <h2>Ringkasan bulan ini</h2>
+                                    <div class="user-month-stats">
+                                        <div class="user-month-stat stat-present"><strong id="userMonthlyPresent">-</strong><span>Hadir</span></div>
+                                        <div class="user-month-stat stat-leave"><strong id="userMonthlyLeave">-</strong><span>Izin</span></div>
+                                        <div class="user-month-stat stat-sick"><strong id="userMonthlySick">-</strong><span>Sakit</span></div>
+                                        <div class="user-month-stat stat-absent"><strong id="userMonthlyAbsent">-</strong><span>Alpha</span></div>
+                                    </div>
+                                    <div class="user-month-progress" role="progressbar"
+                                        aria-label="Persentase kehadiran bulan ini"
+                                        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                        <span id="userMonthlyProgressBar"></span>
+                                    </div>
+                                    <p id="userMonthlySummaryNote" class="user-month-summary-note">
+                                        Memuat ringkasan bulan ini...
+                                    </p>
                                 </section>
                             </aside>
                         </div>
@@ -1246,6 +1285,11 @@ if (btnBukaKamera) {
 
 
             if (!result.status) {
+                this.userMonthlyAttendanceData = null;
+                this.userMonthlyAttendanceError =
+                    result.message || "Gagal mengambil riwayat absensi.";
+                this.updateUserMonthlySummary();
+                this.updateUserTodayAttendance(null);
 
                 container.innerHTML = `
 
@@ -1267,6 +1311,11 @@ if (btnBukaKamera) {
 
             const data =
                 result.riwayat || [];
+
+            this.userMonthlyAttendanceData = data;
+            this.userMonthlyAttendanceError = "";
+            this.updateUserMonthlySummary();
+            this.updateUserTodayAttendance(data);
 
 
             if (data.length === 0) {
@@ -1376,6 +1425,11 @@ if (btnBukaKamera) {
 
 
         } catch (error) {
+            this.userMonthlyAttendanceData = null;
+            this.userMonthlyAttendanceError =
+                error.message || "Gagal mengambil riwayat absensi.";
+            this.updateUserMonthlySummary();
+            this.updateUserTodayAttendance(null);
 
             console.error(
                 "LOAD RIWAYAT ERROR:",
@@ -1484,6 +1538,9 @@ if (btnBukaKamera) {
                 );
             }
             const requests = result.requests || [];
+            this.userMonthlyLeaveRequestsData = requests;
+            this.userMonthlyLeaveRequestsError = "";
+            this.updateUserMonthlySummary();
             if (!requests.length) {
                 container.innerHTML =
                     '<p class="empty">Belum ada pengajuan izin.</p>';
@@ -1520,9 +1577,13 @@ if (btnBukaKamera) {
                 </div>
             `;
         } catch (error) {
+            this.userMonthlyLeaveRequestsData = null;
+            this.userMonthlyLeaveRequestsError =
+                error.message || "Pengajuan izin gagal dimuat.";
+            this.updateUserMonthlySummary();
             container.innerHTML = `
                 <p class="error">${this.escape(
-                    error.message || "Pengajuan izin gagal dimuat."
+                    this.userMonthlyLeaveRequestsError
                 )}</p>
             `;
         }
@@ -3471,6 +3532,177 @@ if (btnBukaKamera) {
 
     },
 
+    setUserAttendanceActionsVisible: function (visible) {
+        const actions = document.getElementById("userAttendanceActions");
+        if (actions) {
+            actions.classList.toggle("hidden", !visible);
+        }
+    },
+
+    updateUserTodayAttendance: function (records) {
+        const checkIn = document.getElementById("userTodayCheckIn");
+        const checkOut = document.getElementById("userTodayCheckOut");
+        const statusBadge = document.getElementById("userTodayStatusBadge");
+        if (!checkIn || !checkOut || !statusBadge) return;
+
+        const today =
+            new Date(Date.now() + QR_WIB_OFFSET)
+                .toISOString()
+                .slice(0, 10);
+        const attendance = Array.isArray(records)
+            ? records.find((item) => String(item.tanggal || "").slice(0, 10) === today)
+            : null;
+
+        checkIn.textContent = attendance && attendance.jamMasuk
+            ? attendance.jamMasuk
+            : "-";
+        checkOut.textContent = attendance && attendance.jamPulang
+            ? attendance.jamPulang
+            : "-";
+        statusBadge.textContent = !Array.isArray(records)
+            ? "Tidak tersedia"
+            : attendance
+                ? (attendance.status || "Sudah absen")
+                : "Belum absen";
+    },
+
+    updateUserMonthlySummary: function () {
+        const elements = {
+            present: document.getElementById("userMonthlyPresent"),
+            leave: document.getElementById("userMonthlyLeave"),
+            sick: document.getElementById("userMonthlySick"),
+            absent: document.getElementById("userMonthlyAbsent"),
+            progress: document.getElementById("userMonthlyProgressBar"),
+            progressTrack: document.querySelector(".user-month-progress"),
+            note: document.getElementById("userMonthlySummaryNote")
+        };
+        if (Object.values(elements).some((element) => !element)) return;
+
+        if (this.userMonthlyAttendanceError || this.userMonthlyLeaveRequestsError) {
+            const error =
+                this.userMonthlyAttendanceError ||
+                this.userMonthlyLeaveRequestsError;
+            elements.present.textContent = "-";
+            elements.leave.textContent = "-";
+            elements.sick.textContent = "-";
+            elements.absent.textContent = "-";
+            elements.progress.style.width = "0%";
+            elements.progressTrack.setAttribute("aria-valuenow", "0");
+            elements.note.textContent =
+                error || "Ringkasan bulan ini gagal dimuat.";
+            elements.note.classList.add("error");
+            return;
+        }
+
+        if (
+            !Array.isArray(this.userMonthlyAttendanceData) ||
+            !Array.isArray(this.userMonthlyLeaveRequestsData)
+        ) {
+            elements.note.textContent = "Memuat ringkasan bulan ini...";
+            return;
+        }
+
+        elements.note.classList.remove("error");
+        const today =
+            new Date(Date.now() + QR_WIB_OFFSET)
+                .toISOString()
+                .slice(0, 10);
+        const month = today.slice(0, 7);
+        const statusByDate = new Map();
+
+        this.userMonthlyAttendanceData.forEach((item) => {
+            const date = String(item.tanggal || "").slice(0, 10);
+            if (
+                !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+                date.slice(0, 7) !== month ||
+                date > today
+            ) {
+                return;
+            }
+
+            const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+            if (weekday === 0 || weekday === 6) return;
+
+            const status = String(item.status || "").trim().toLowerCase();
+            if (item.jamMasuk || status === "hadir") {
+                statusByDate.set(date, "Hadir");
+            } else if (status === "izin") {
+                statusByDate.set(date, "Izin");
+            } else if (status === "sakit") {
+                statusByDate.set(date, "Sakit");
+            } else if (status === "alpha" || status === "alpa") {
+                statusByDate.set(date, "Alpha");
+            }
+        });
+
+        this.userMonthlyLeaveRequestsData.forEach((request) => {
+            const date = String(request.date || "").slice(0, 10);
+            if (
+                request.status !== "approved" ||
+                !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+                date.slice(0, 7) !== month ||
+                date > today
+            ) {
+                return;
+            }
+
+            const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+            if (weekday === 0 || weekday === 6) return;
+
+            const existingStatus = statusByDate.get(date);
+            if (!existingStatus || existingStatus === "Alpha") {
+                statusByDate.set(
+                    date,
+                    request.type === "sakit" ? "Sakit" : "Izin"
+                );
+            }
+        });
+
+        const counts = {
+            Hadir: 0,
+            Izin: 0,
+            Sakit: 0,
+            Alpha: 0
+        };
+        let workdays = 0;
+        const lastDay = Number(today.slice(8, 10));
+        const registrationDate =
+            this.userMonthlyRegistrationDate;
+        const firstDay =
+            registrationDate.slice(0, 7) === today.slice(0, 7)
+                ? Math.max(1, Number(registrationDate.slice(8, 10)) || 1)
+                : 1;
+
+        for (let day = firstDay; day <= lastDay; day += 1) {
+            const date = [
+                today.slice(0, 7),
+                String(day).padStart(2, "0")
+            ].join("-");
+            const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+            if (weekday === 0 || weekday === 6) continue;
+
+            workdays += 1;
+            const status = statusByDate.get(date) || "Alpha";
+            counts[status] += 1;
+        }
+
+        const attendanceRate = workdays
+            ? Math.round((counts.Hadir / workdays) * 100)
+            : 0;
+        elements.present.textContent = counts.Hadir;
+        elements.leave.textContent = counts.Izin;
+        elements.sick.textContent = counts.Sakit;
+        elements.absent.textContent = counts.Alpha;
+        elements.progress.style.width = attendanceRate + "%";
+        elements.progressTrack.setAttribute(
+            "aria-valuenow",
+            String(attendanceRate)
+        );
+        elements.note.textContent =
+            `Tingkat kehadiran ${attendanceRate}% dari ${workdays} hari kerja yang sudah lewat. ` +
+            "Hari kerja dihitung Senin–Jumat; hari libur nasional belum dikecualikan.";
+    },
+
 
     // =========================================
     // RIWAYAT ADMIN
@@ -3680,6 +3912,7 @@ if (btnBukaKamera) {
     // Reset QR sebelumnya
 
     this.scannedQR = "";
+    this.setUserAttendanceActionsVisible(false);
 
 
     if (scanResult) {
@@ -3717,6 +3950,7 @@ if (btnBukaKamera) {
                 } catch (error) {
 
                     this.scannedQR = "";
+                    this.setUserAttendanceActionsVisible(false);
 
                     if (scanResult) {
 
@@ -3738,6 +3972,7 @@ if (btnBukaKamera) {
                 if (!isValidQr) {
 
                     this.scannedQR = "";
+                    this.setUserAttendanceActionsVisible(false);
 
 
                     if (scanResult) {
@@ -3765,6 +4000,7 @@ if (btnBukaKamera) {
 
                 this.scannedQR =
                     qr;
+                this.setUserAttendanceActionsVisible(true);
 
 
                 if (scanResult) {

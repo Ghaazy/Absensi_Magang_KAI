@@ -83,6 +83,9 @@ const Auth = {
                 divisi:
                     result.user.divisi || "",
 
+                tanggalDaftar:
+                    result.user.tanggalDaftar || "",
+
                 sessionToken:
                     result.sessionToken || "",
 

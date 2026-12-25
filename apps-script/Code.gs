@@ -385,6 +385,7 @@ function kaiLogin(body) {
     nama: kaiValueFor(table.headers, account.values, "nama"),
     email: kaiValueFor(table.headers, account.values, "email"),
     divisi: kaiValueFor(table.headers, account.values, "divisi"),
+    tanggalDaftar: kaiValueFor(table.headers, account.values, "tanggalDaftar"),
     role: kaiValueFor(table.headers, account.values, "role").toLowerCase() === "admin"
       ? "admin"
       : "user",
