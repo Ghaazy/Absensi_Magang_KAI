@@ -517,7 +517,7 @@ const Dashboard = {
                     sessionVersion:
                         Number(result.user.sessionVersion || 0)
                 };
-                localStorage.setItem(
+                sessionStorage.setItem(
                     "user",
                     JSON.stringify(updatedUser)
                 );

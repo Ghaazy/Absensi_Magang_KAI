@@ -93,7 +93,7 @@ async function apiRequest(action, data = {}) {
 
             const storedUser =
                 JSON.parse(
-                    localStorage.getItem("user") || "null"
+                    sessionStorage.getItem("user") || "null"
                 );
 
             if (storedUser && storedUser.sessionToken) {
@@ -178,7 +178,7 @@ async function apiRequest(action, data = {}) {
                 action !== "login" &&
                 action !== "register"
             ) {
-                localStorage.removeItem("user");
+                sessionStorage.removeItem("user");
                 window.location.reload();
             }
 

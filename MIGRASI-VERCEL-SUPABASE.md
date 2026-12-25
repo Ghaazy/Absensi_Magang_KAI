@@ -36,6 +36,8 @@ Admin dapat mengoreksi status Hadir, Izin, Sakit, atau Alpha pada hari kerja mel
 
 Setelah migrasi `supabase/migrations/20261203030000_single_device_login.sql` dijalankan dan kode terbaru di-deploy, setiap akun user terikat ke browser yang pertama kali mendaftar atau login. Login dari browser/perangkat lain ditolak sampai admin memilih **Reset perangkat** pada **Data Peserta**. Reset juga membatalkan sesi aktif; perangkat yang login berikutnya menjadi perangkat terikat. Tabel **Absensi Harian** menampilkan label perangkat/browser yang terikat. Akun lama akan terikat saat login pertamanya setelah fitur diterapkan.
 
+Sesi login disimpan per tab agar akun admin dan user dapat digunakan di tab terpisah. Refresh mempertahankan sesi pada tab tersebut; tab baru meminta login sendiri.
+
 Di bagian **Kelola Akun User**, admin dapat menjadikan akun user sebagai admin. Akun yang dipromosikan harus login kembali; akun admin yang sudah dipromosikan ditampilkan sebagai admin dan tidak dapat diubah/dihapus dari daftar user.
 
 ## 2. Hubungkan repository dengan Vercel

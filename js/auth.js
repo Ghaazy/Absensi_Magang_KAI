@@ -125,7 +125,8 @@ const Auth = {
             // SIMPAN USER
             // =====================================
 
-            localStorage.setItem(
+            localStorage.removeItem("user");
+            sessionStorage.setItem(
                 "user",
                 JSON.stringify(user)
             );
@@ -262,8 +263,9 @@ const Auth = {
 
     getUser: function () {
 
+        localStorage.removeItem("user");
         const data =
-            localStorage.getItem(
+            sessionStorage.getItem(
                 "user"
             );
 
@@ -287,7 +289,7 @@ const Auth = {
                 !user.sessionToken
             ) {
 
-                localStorage.removeItem(
+                sessionStorage.removeItem(
                     "user"
                 );
 
@@ -326,7 +328,7 @@ const Auth = {
             );
 
 
-            localStorage.removeItem(
+            sessionStorage.removeItem(
                 "user"
             );
 
@@ -355,7 +357,7 @@ const Auth = {
 
     logout: function () {
 
-        localStorage.removeItem(
+        sessionStorage.removeItem(
             "user"
         );
 
