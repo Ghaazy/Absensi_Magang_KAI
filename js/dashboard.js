@@ -962,7 +962,10 @@ if (btnBukaKamera) {
     restoreDashboardHeader: function () {
         const dashboardPage = document.getElementById("dashboardPage");
         if (dashboardPage) {
-            dashboardPage.classList.remove("user-dashboard-page");
+            dashboardPage.classList.remove(
+                "user-dashboard-page",
+                "admin-dashboard-page"
+            );
         }
 
         const content = document.getElementById("dashboardContent");
@@ -1638,6 +1641,10 @@ if (btnBukaKamera) {
 
     showAdmin: async function (admin) {
         this.adminUser = admin;
+        const dashboardPage = document.getElementById("dashboardPage");
+        if (dashboardPage) {
+            dashboardPage.classList.add("admin-dashboard-page");
+        }
 
         const content =
             document.getElementById(

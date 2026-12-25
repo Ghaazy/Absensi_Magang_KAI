@@ -544,6 +544,23 @@ button {
     padding: 20px 14px;
 }
 
+#dashboardPage.admin-dashboard-page {
+    align-items: stretch;
+    padding: 0;
+}
+
+.admin-dashboard-page .dashboard {
+    width: 100%;
+    min-height: 100vh;
+}
+
+.admin-dashboard-page .dashboard-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 86px;
+}
+
 .admin-dashboard-content {
     max-width: none;
     padding: 0;
@@ -552,18 +569,18 @@ button {
 .admin-layout {
     display: grid;
     grid-template-columns: 248px minmax(0, 1fr);
-    min-height: calc(100vh - 76px);
+    min-height: calc(100vh - 86px);
     background: #f2f5f8;
 }
 
 .admin-sidebar {
     position: sticky;
-    top: 0;
+    top: 86px;
     display: flex;
     flex-direction: column;
     align-self: start;
-    height: calc(100vh - 106px);
-    min-height: 520px;
+    height: calc(100vh - 86px);
+    min-height: 0;
     background: #153b63;
 }
 
