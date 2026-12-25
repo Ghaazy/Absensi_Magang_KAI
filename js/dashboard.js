@@ -536,6 +536,30 @@ const Dashboard = {
     // DASHBOARD USER
     // =========================================
 
+    loadDashboardTemplate: async function (path) {
+        const response = await fetch(path);
+        if (!response.ok) {
+            throw new Error(
+                `Template dashboard gagal dimuat (${response.status}).`
+            );
+        }
+
+        const template = await response.text();
+        if (!template.trim()) {
+            throw new Error("Template dashboard kosong.");
+        }
+        return template;
+    },
+
+    showDashboardTemplateError: function (content, error) {
+        console.error("[DASHBOARD] Gagal memuat template:", error);
+        content.innerHTML = `
+            <p class="error" role="alert">
+                ${this.escape(error.message || "Tampilan dashboard gagal dimuat.")}
+            </p>
+        `;
+    },
+
     showUser: async function (user) {
 
         const content =
@@ -564,162 +588,17 @@ const Dashboard = {
         this.userMonthlyRegistrationDate =
             String(user.tanggalDaftar || "").slice(0, 10);
 
-        content.innerHTML = `
-            <div class="user-layout">
-                <aside class="user-sidebar">
-                    <a class="user-sidebar-brand" href="#" aria-label="Absensi Magang KAI">
-                        <img src="assets/kai-logo.jpeg" alt="">
-                        <span><strong>Absensi Magang</strong><small>PT Kereta Api Indonesia</small></span>
-                    </a>
-                    <nav class="user-navigation" aria-label="Navigasi pengguna">
-                        <button class="is-active" type="button" data-user-view="home" aria-current="page">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
-                            <span>Beranda</span>
-                        </button>
-                        <button type="button" data-user-view="leave">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v5h5M10 12h6M10 16h6"/></svg>
-                            <span>Pengajuan Izin</span>
-                        </button>
-                        <button type="button" data-user-view="history">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>
-                            <span>Riwayat Absensi</span>
-                        </button>
-                    </nav>
-                    <div id="userLogoutSlot" class="user-sidebar-footer"></div>
-                </aside>
-
-                <main class="user-main">
-                    <header class="user-page-heading">
-                        <div>
-                            <h1 id="userViewHeading">Beranda</h1>
-                            <p>Halo, ${this.escape(user.nama)}</p>
-                        </div>
-                    </header>
-
-                    <section class="user-clock-card" aria-label="Waktu saat ini di WIB">
-                        <div>
-                            <p class="user-clock-label">Waktu saat ini (WIB)</p>
-                            <time id="userClockTime" class="user-clock-time"></time>
-                        </div>
-                        <p id="userClockDate" class="user-clock-date"></p>
-                    </section>
-
-                    <section class="user-view-panel" data-user-panel="home">
-                        <div class="user-home-grid">
-                            <div class="user-home-primary">
-                                <section class="user-profile-card">
-                                    <h2>Data pengguna</h2>
-                                    <dl>
-                                        <div><dt>Nama</dt><dd>${this.escape(user.nama)}</dd></div>
-                                        <div><dt>NIM</dt><dd>${this.escape(user.nim)}</dd></div>
-                                        <div><dt>Divisi</dt><dd>${this.escape(user.divisi || "-")}</dd></div>
-                                    </dl>
-                                </section>
-
-                                <section class="attendance-card user-home-card">
-                                    <div class="user-card-heading">
-                                        <h2>Absensi hari ini</h2>
-                                        <span id="userTodayStatusBadge" class="user-status-badge">Belum absen</span>
-                                    </div>
-                                    <div class="user-today-times">
-                                        <div><span>Masuk</span><strong id="userTodayCheckIn">-</strong></div>
-                                        <div><span>Pulang</span><strong id="userTodayCheckOut">-</strong></div>
-                                    </div>
-                                    <p class="user-card-help">Scan QR Masuk untuk memulai absensi hari ini.</p>
-                                </section>
-
-                                <section class="attendance-card user-home-card user-scanner-card">
-                                    <div class="user-card-heading">
-                                        <h2>Scan QR absensi</h2>
-                                        <button id="btnBukaKamera" class="btn-primary user-camera-button" type="button">
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8"/></svg>
-                                            Buka Kamera
-                                        </button>
-                                    </div>
-                                    <p class="user-card-help">Scan QR Masuk saat datang dan QR Pulang saat selesai.</p>
-                                    <div id="qrReader"></div>
-                                    <div id="scanResult" class="message">Kamera akan tampil di sini.</div>
-                                    <div id="userAttendanceActions" class="attendance-buttons hidden">
-                                        <button id="btnAbsenMasuk" class="btn-attendance" type="button">Absen Masuk</button>
-                                        <button id="btnAbsenPulang" class="btn-attendance" type="button">Absen Pulang</button>
-                                    </div>
-                                    <p id="attendanceMessage" class="message" role="status"></p>
-                                </section>
-                            </div>
-
-                            <aside class="user-home-secondary">
-                                <section class="user-month-summary">
-                                    <h2>Ringkasan bulan ini</h2>
-                                    <div class="user-month-stats">
-                                        <div class="user-month-stat stat-present"><strong id="userMonthlyPresent">-</strong><span>Hadir</span></div>
-                                        <div class="user-month-stat stat-leave"><strong id="userMonthlyLeave">-</strong><span>Izin</span></div>
-                                        <div class="user-month-stat stat-sick"><strong id="userMonthlySick">-</strong><span>Sakit</span></div>
-                                        <div class="user-month-stat stat-absent"><strong id="userMonthlyAbsent">-</strong><span>Alpha</span></div>
-                                    </div>
-                                    <div class="user-month-progress" role="progressbar"
-                                        aria-label="Persentase kehadiran bulan ini"
-                                        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                                        <span id="userMonthlyProgressBar"></span>
-                                    </div>
-                                    <p id="userMonthlySummaryNote" class="user-month-summary-note">
-                                        Memuat ringkasan bulan ini...
-                                    </p>
-                                </section>
-                            </aside>
-                        </div>
-                    </section>
-
-                    <section class="user-view-panel hidden" data-user-panel="leave">
-                        <section class="history-card leave-request-card">
-                            <h2>Pengajuan Izin</h2>
-                            <p class="leave-request-help">
-                                Ajukan izin sakit atau keperluan untuk satu hari. Pengajuan akan diperiksa admin.
-                            </p>
-                            <form id="leaveRequestForm">
-                                <div class="form-group">
-                                    <label for="leaveType">Jenis izin</label>
-                                    <select id="leaveType" name="type" required>
-                                        <option value="sakit">Sakit</option>
-                                        <option value="keperluan">Ada keperluan</option>
-                                    </select>
-                                </div>
-                                <div class="form-group">
-                                    <label for="leaveDate">Tanggal izin</label>
-                                    <input id="leaveDate" name="date" type="date" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="leaveReason">Alasan</label>
-                                    <textarea id="leaveReason" name="reason" minlength="5"
-                                        maxlength="1000" rows="3" required></textarea>
-                                </div>
-                                <div class="form-group">
-                                    <label for="leaveEvidence">Bukti (opsional: JPG, PNG, WEBP, PDF; maksimal 3 MB)</label>
-                                    <input id="leaveEvidence" name="evidence" type="file"
-                                        accept="image/jpeg,image/png,image/webp,application/pdf">
-                                </div>
-                                <button class="btn-primary" type="submit">Kirim Pengajuan</button>
-                            </form>
-                            <p id="leaveRequestMessage" class="message" role="status"></p>
-                            <div class="section-header">
-                                <h3>Pengajuan Saya</h3>
-                                <button id="btnRefreshLeaveRequests" class="btn-secondary" type="button">Refresh</button>
-                            </div>
-                            <div id="myLeaveRequests">Memuat pengajuan izin...</div>
-                        </section>
-                    </section>
-
-                    <section class="user-view-panel hidden" data-user-panel="history">
-                        <div class="history-card">
-                            <div class="section-header">
-                                <h2>Riwayat Absensi</h2>
-                                <button id="btnRefreshHistory" class="btn-secondary" type="button">Refresh</button>
-                            </div>
-                            <div id="historyContainer">Memuat riwayat...</div>
-                        </div>
-                    </section>
-                </main>
-            </div>
-        `;
+        let template;
+        try {
+            template = await this.loadDashboardTemplate("./templates/user-dashboard.html");
+        } catch (error) {
+            this.showDashboardTemplateError(content, error);
+            return;
+        }
+        content.innerHTML = template
+            .replace(/\{\{USER_NAME\}\}/g, () => this.escape(user.nama))
+            .replace(/\{\{USER_NIM\}\}/g, () => this.escape(user.nim))
+            .replace(/\{\{USER_DIVISION\}\}/g, () => this.escape(user.divisi || "-"));
 
         this.moveLogoutToSidebar("userLogoutSlot", "user-logout");
 
@@ -1661,359 +1540,14 @@ if (btnBukaKamera) {
 
         content.classList.add("admin-dashboard-content");
 
-        content.innerHTML = `
-            <div class="admin-layout">
-                <aside class="admin-sidebar">
-                    <a class="admin-sidebar-brand" href="#" aria-label="Dashboard Admin">
-                        <img src="assets/kai-logo.jpeg" alt="">
-                        <span>Admin KAI</span>
-                    </a>
-                    <nav class="admin-navigation" aria-label="Navigasi dashboard admin">
-                        <button class="is-active" type="button" data-admin-view="home" aria-label="Beranda" aria-current="page">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
-                            <span>Beranda</span>
-                        </button>
-                        <button type="button" data-admin-view="participants" aria-label="Data Peserta">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>Data Peserta</span>
-                        </button>
-                        <button type="button" data-admin-view="attendance" aria-label="Absensi Harian">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15l2 2 5-5"/></svg>
-                            <span>Absensi Harian</span>
-                        </button>
-                        <button type="button" data-admin-view="leave" aria-label="Pengajuan Izin">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
-                            <span>Pengajuan Izin</span>
-                        </button>
-                    </nav>
-                    <div id="adminLogoutSlot" class="admin-sidebar-footer"></div>
-                </aside>
-
-                <main class="admin-main">
-                    <section id="adminHome" class="admin-view-panel">
-                        <div class="admin-home-toolbar">
-                            <div>
-                                <h2>Beranda</h2>
-                                <p id="adminHomeDateLine"></p>
-                            </div>
-                            <div class="admin-home-tools">
-                                <label class="admin-global-search">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-                                    <input id="adminDashboardSearch" type="search"
-                                        placeholder="Cari nama atau NIM..." autocomplete="off"
-                                        aria-label="Cari peserta berdasarkan nama atau NIM">
-                                </label>
-                                <button id="btnAdminShowQr" class="btn-primary admin-show-qr" type="button">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14v2M14 20h2M19 19v2M21 21h-2"/></svg>
-                                    Tampilkan QR
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="admin-home-stats">
-                            <article class="admin-home-stat stat-total">
-                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-                                <div><strong id="adminTotal">-</strong><span>Total Mahasiswa Magang</span></div>
-                            </article>
-                            <article class="admin-home-stat stat-present">
-                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
-                                <div><strong id="adminTodayPresent">-</strong><span>Hadir Hari Ini</span></div>
-                            </article>
-                            <article class="admin-home-stat stat-leave">
-                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg></span>
-                                <div><strong id="adminTodayLeave">-</strong><span>Izin / Sakit</span></div>
-                            </article>
-                            <article class="admin-home-stat stat-absent">
-                                <span class="admin-home-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
-                                <div><strong id="adminTodayAbsent">-</strong><span>Belum Absen / Alpha</span></div>
-                            </article>
-                        </div>
-
-                        <div class="admin-home-grid">
-                            <div class="admin-home-primary">
-                                <section class="admin-home-card">
-                                    <div class="admin-home-card-heading">
-                                        <div>
-                                            <h3>Kehadiran Hari Ini</h3>
-                                            <p id="adminHomeAttendanceNote">Hadir, Izin, Sakit, Alpha, dan status lainnya.</p>
-                                        </div>
-                                        <div class="admin-home-card-actions">
-                                            <select id="adminHomeAttendanceStatusFilter" aria-label="Filter status kehadiran">
-                                                <option value="Semua">Semua status</option>
-                                                <option value="Hadir">Hadir</option>
-                                                <option value="Izin">Izin</option>
-                                                <option value="Sakit">Sakit</option>
-                                                <option value="Alpha">Alpha</option>
-                                                <option value="Libur">Libur</option>
-                                                <option value="Belum terdaftar">Belum terdaftar</option>
-                                            </select>
-                                            <button id="btnOpenMonthlyReport" class="btn-secondary admin-home-link admin-export-report-button"
-                                                type="button" aria-haspopup="dialog">
-                                                Export laporan (PDF)
-                                            </button>
-                                            <button class="btn-secondary admin-home-link" type="button" data-admin-view="attendance">Lihat semua</button>
-                                        </div>
-                                    </div>
-                                    <div id="adminHomeDailyAttendanceTable">Memuat kehadiran hari ini...</div>
-                                </section>
-
-                                <section class="admin-home-card">
-                                    <div class="admin-home-card-heading">
-                                        <div>
-                                            <h3>Data Peserta</h3>
-                                            <p>Ringkasan peserta magang terdaftar.</p>
-                                        </div>
-                                        <button class="btn-secondary admin-home-link" type="button" data-admin-view="participants">Lihat semua</button>
-                                    </div>
-                                    <div id="adminHomeParticipants">Memuat peserta...</div>
-                                </section>
-                            </div>
-
-                            <aside class="admin-home-secondary">
-                                <section id="adminHomeQrCard" class="admin-home-card admin-home-qr-card">
-                                    <div class="admin-home-card-heading">
-                                        <h3>Periode QR</h3>
-                                        <span id="adminQrStatus" class="admin-qr-status is-loading">Memuat...</span>
-                                    </div>
-                                    <p id="adminHomeQrMessage" class="admin-home-qr-message">QR absensi untuk hari ini.</p>
-                                    <div class="admin-qr-controls">
-                                        <button id="btnShowQrMasuk" class="btn-primary" type="button">Tampilkan QR Masuk</button>
-                                        <button id="btnShowQrPulang" class="btn-success" type="button">Tampilkan QR Pulang</button>
-                                    </div>
-                                    <div class="admin-qr-grid">
-                                        <div id="adminQrCardMasuk" class="admin-qr-card qr-masuk hidden">
-                                            <h4>QR Absen Masuk</h4>
-                                            <div id="adminQrMasuk" class="qr-box"></div>
-                                            <p>Scan untuk absen masuk.</p>
-                                            <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
-                                            <p>Berganti dalam: <span class="qr-countdown"></span></p>
-                                        </div>
-                                        <div id="adminQrCardPulang" class="admin-qr-card qr-pulang hidden">
-                                            <h4>QR Absen Pulang</h4>
-                                            <div id="adminQrPulang" class="qr-box"></div>
-                                            <p>Scan untuk absen pulang.</p>
-                                            <p>Berlaku sampai: <span class="qr-validity"></span> WIB</p>
-                                            <p>Berganti dalam: <span class="qr-countdown"></span></p>
-                                        </div>
-                                    </div>
-                                    <p class="admin-home-period-count">Absensi periode aktif: <strong id="adminPeriodAttendanceTotal">-</strong></p>
-                                </section>
-
-                                <section class="admin-home-card">
-                                    <div class="admin-home-card-heading">
-                                        <h3>Pengajuan Izin Terbaru</h3>
-                                        <button class="admin-home-text-link" type="button" data-admin-view="leave">Semua</button>
-                                    </div>
-                                    <p id="adminHomeLeaveMessage" class="message" role="status"></p>
-                                    <div id="adminRecentLeaveRequests">Memuat pengajuan izin...</div>
-                                </section>
-                            </aside>
-                        </div>
-                    </section>
-
-                    <section id="adminParticipants" class="admin-view-panel hidden">
-                        <div class="admin-page-heading">
-                            <div>
-                                <h2>Data Peserta</h2>
-                                <p>Kelola data dan akses akun peserta magang.</p>
-                            </div>
-                        </div>
-                        <section id="adminUserManagement" class="admin-user-management">
-                            <div class="section-header">
-                                <div>
-                                    <h3>Kelola Akun</h3>
-                                    <p>Edit data akun, reset sandi, reset perangkat login, atau hapus akun. Riwayat absensi tetap disimpan jika akun dihapus.</p>
-                                </div>
-                                <button id="btnAdminUsersRefresh" class="btn-secondary" type="button">Muat Ulang</button>
-                            </div>
-                            <div class="admin-user-filters">
-                                <label class="admin-search-field">
-                                    <span>Cari peserta</span>
-                                    <input id="adminUserSearch" type="search" placeholder="Cari NIM atau nama..." autocomplete="off">
-                                </label>
-                                <label>
-                                    <span>Filter divisi</span>
-                                    <select id="adminUserDivisionFilter">
-                                        <option value="">Semua divisi</option>
-                                    </select>
-                                </label>
-                            </div>
-                            <p id="adminUsersMessage" class="message" role="status"></p>
-                            <div id="adminUsers">Memuat akun user...</div>
-                        </section>
-                    </section>
-
-                    <section id="adminAttendancePanel" class="admin-view-panel hidden">
-                        <div class="admin-page-heading">
-                            <div>
-                                <h2>Absensi Harian</h2>
-                                <p>Riwayat kehadiran harian dan data absensi periode aktif.</p>
-                            </div>
-                        </div>
-                        <section id="adminDailyAttendance" class="admin-user-management admin-daily-attendance">
-                            <div class="section-header">
-                                <div>
-                                    <h3>Riwayat Kehadiran Harian</h3>
-                                    <p>Ringkasan Hadir, Izin, Sakit, dan Alpha untuk tanggal yang dipilih. Alpha dihitung Senin–Jumat; akhir pekan dan hari libur nasional tidak diperhitungkan.</p>
-                                </div>
-                            </div>
-                            <div class="admin-daily-controls">
-                                <label for="adminAttendanceDate">Tanggal</label>
-                                <input id="adminAttendanceDate" type="date">
-                                <button id="btnAdminDailyRefresh" class="btn-primary" type="button">Tampilkan</button>
-                                <label for="adminAttendanceStatusFilter">Filter status</label>
-                                <select id="adminAttendanceStatusFilter">
-                                    <option value="Semua">Semua status</option>
-                                    <option value="Hadir">Hadir</option>
-                                    <option value="Izin">Izin</option>
-                                    <option value="Sakit">Sakit</option>
-                                    <option value="Alpha">Alpha</option>
-                                    <option value="Libur">Libur</option>
-                                    <option value="Belum terdaftar">Belum terdaftar</option>
-                                </select>
-                            </div>
-                            <p id="adminDailyAttendanceMessage" class="admin-history-note" role="status"></p>
-                            <div id="adminDailyAttendanceSummary" class="attendance-summary"></div>
-                            <div id="adminDailyAttendanceTable">Pilih tanggal untuk memuat riwayat.</div>
-                        </section>
-                        <div id="adminAttendanceCorrectionModal" class="admin-modal hidden"
-                            role="dialog" aria-modal="true"
-                            aria-labelledby="adminAttendanceCorrectionTitle">
-                            <div class="admin-modal-card">
-                                <form id="adminAttendanceCorrectionForm">
-                                    <div class="admin-modal-header">
-                                        <div>
-                                            <h3 id="adminAttendanceCorrectionTitle">Ubah Status Absensi</h3>
-                                            <p id="adminAttendanceCorrectionParticipant"></p>
-                                            <p id="adminAttendanceCorrectionCurrent"></p>
-                                        </div>
-                                        <button class="admin-modal-close" type="button"
-                                            data-close-attendance-correction aria-label="Tutup">×</button>
-                                    </div>
-                                    <input id="adminAttendanceCorrectionNim" type="hidden">
-                                    <input id="adminAttendanceCorrectionDate" type="hidden">
-                                    <label class="admin-correction-field" for="adminAttendanceCorrectionStatus">
-                                        Status baru
-                                        <select id="adminAttendanceCorrectionStatus" required>
-                                            <option value="" selected disabled>Pilih status baru</option>
-                                            <option value="Hadir">Hadir</option>
-                                            <option value="Izin">Izin</option>
-                                            <option value="Sakit">Sakit</option>
-                                            <option value="Alpha">Alpha</option>
-                                        </select>
-                                    </label>
-                                    <label class="admin-correction-field" for="adminAttendanceCorrectionReason">
-                                        Alasan koreksi
-                                        <textarea id="adminAttendanceCorrectionReason"
-                                            rows="4" minlength="5" maxlength="500" required
-                                            aria-describedby="adminAttendanceCorrectionHelp"></textarea>
-                                    </label>
-                                    <p id="adminAttendanceCorrectionHelp" class="admin-correction-help">
-                                        Jelaskan alasan perubahan status (5–500 karakter). Waktu masuk/pulang tetap mengikuti rekaman scan.
-                                    </p>
-                                    <p id="adminAttendanceCorrectionMessage" class="message" role="status"></p>
-                                    <div class="admin-modal-actions">
-                                        <button class="btn-primary" type="submit">Simpan koreksi</button>
-                                        <button class="btn-secondary" type="button"
-                                            data-close-attendance-correction>Batal</button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                        <section id="adminAttendance" class="admin-user-management admin-attendance-section">
-                            <div class="section-header">
-                                <h3>Data Absensi Periode Aktif</h3>
-                                <button id="btnAdminRefresh" class="btn-secondary" type="button">Refresh</button>
-                            </div>
-                            <div class="admin-history-controls">
-                                <strong id="adminQrPeriodLabel">Memuat periode QR...</strong>
-                                <button id="btnAdminPrintHistory" class="btn-primary" type="button" disabled>Cetak Periode Aktif</button>
-                                <button id="btnAdminDownloadHistory" class="btn-secondary" type="button" disabled>Unduh CSV Aktif</button>
-                            </div>
-                            <p class="admin-history-note">Dashboard hanya menampilkan absensi dari periode QR aktif. Data periode sebelumnya tetap tersimpan di spreadsheet.</p>
-                            <div id="adminHistory">Memuat data...</div>
-                        </section>
-                    </section>
-
-                    <section id="adminLeaveManagement" class="admin-view-panel hidden">
-                        <div class="admin-page-heading">
-                            <div>
-                                <h2>Pengajuan Izin</h2>
-                                <p>Tinjau izin sakit atau keperluan yang diajukan peserta.</p>
-                            </div>
-                            <button id="btnAdminLeaveRefresh" class="btn-secondary" type="button">Muat Ulang</button>
-                        </div>
-                        <section class="admin-user-management">
-                            <div id="adminLeaveMessage" class="message" role="status"></div>
-                            <div id="adminLeaveRequests">Memuat pengajuan izin...</div>
-                        </section>
-                    </section>
-                    <div id="adminUserEditModal" class="admin-modal hidden" role="dialog"
-                        aria-modal="true" aria-labelledby="adminUserEditTitle" data-user-row>
-                        <div class="admin-modal-card">
-                            <div class="admin-modal-header">
-                                <div>
-                                    <h3 id="adminUserEditTitle">Edit Peserta</h3>
-                                    <p>NIM: <strong data-user-modal-nim></strong></p>
-                                </div>
-                                <button class="admin-modal-close" type="button"
-                                    data-close-user-modal aria-label="Tutup">×</button>
-                            </div>
-                            <div class="admin-user-fields admin-user-edit-fields">
-                                <label>Nama
-                                    <input data-user-field="nama" required>
-                                </label>
-                                <label>Email
-                                    <input data-user-field="email" type="email">
-                                </label>
-                                <label>Divisi
-                                    <input data-user-field="divisi">
-                                </label>
-                            </div>
-                            <div id="adminModalActionMessage" class="message" role="status"></div>
-                            <div class="admin-modal-actions">
-                                <button class="btn-primary" type="button" data-save-user="">Simpan</button>
-                                <button class="btn-secondary admin-reset-password" type="button" data-reset-user="">Reset sandi</button>
-                                <button class="btn-danger" type="button" data-delete-user="">Hapus</button>
-                                <button class="btn-promote" type="button" data-promote-user="">Jadikan admin</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="adminMonthlyReportDialog" class="admin-modal hidden" role="dialog"
-                        aria-modal="true" aria-labelledby="adminMonthlyReportTitle">
-                        <form id="adminMonthlyReportForm" class="admin-modal-card">
-                            <div class="admin-modal-header">
-                                <div>
-                                    <h3 id="adminMonthlyReportTitle">Export Laporan Kehadiran</h3>
-                                    <p>Atur cakupan laporan untuk pembimbing.</p>
-                                </div>
-                                <button class="admin-modal-close" type="button"
-                                    data-close-monthly-report aria-label="Tutup">×</button>
-                            </div>
-                            <div class="admin-report-filters">
-                                <label for="adminReportMonth">Bulan laporan</label>
-                                <input id="adminReportMonth" name="month" type="month" required>
-                                <label for="adminReportDivision">Divisi</label>
-                                <select id="adminReportDivision" name="division">
-                                    <option value="">Semua divisi</option>
-                                </select>
-                                <label for="adminReportPerson">Peserta</label>
-                                <select id="adminReportPerson" name="nim">
-                                    <option value="">Semua peserta</option>
-                                </select>
-                                <p class="admin-report-help">Laporan mencakup hari kerja Senin-Jumat; hari libur nasional belum dikecualikan. Pada dialog cetak, pilih "Save as PDF" atau "Simpan sebagai PDF".</p>
-                                <p id="adminReportMessage" class="message" role="status"></p>
-                            </div>
-                            <div class="admin-modal-actions">
-                                <button class="btn-secondary" type="button" data-close-monthly-report>Batal</button>
-                                <button id="btnGenerateMonthlyReport" class="btn-primary" type="submit">Export PDF</button>
-                            </div>
-                        </form>
-                    </div>
-                    <section id="adminMonthlyReportPrint" class="hidden" aria-hidden="true"></section>
-                </main>
-            </div>
-        `;
+        let template;
+        try {
+            template = await this.loadDashboardTemplate("./templates/admin-dashboard.html");
+        } catch (error) {
+            this.showDashboardTemplateError(content, error);
+            return;
+        }
+        content.innerHTML = template;
 
         this.moveLogoutToSidebar("adminLogoutSlot", "admin-logout");
 
