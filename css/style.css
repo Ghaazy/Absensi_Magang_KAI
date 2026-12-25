@@ -1263,7 +1263,7 @@ button {
 }
 
 .admin-users-table table {
-    min-width: 640px;
+    min-width: 760px;
 }
 
 .admin-users-table th {
@@ -1275,6 +1275,11 @@ button {
 
 .admin-users-table td {
     vertical-align: middle;
+}
+
+.admin-user-device-label {
+    max-width: 170px;
+    overflow-wrap: anywhere;
 }
 
 .admin-user-edit {

@@ -1822,7 +1822,7 @@ if (btnBukaKamera) {
                             <div class="section-header">
                                 <div>
                                     <h3>Kelola Akun</h3>
-                                    <p>Edit data akun, reset sandi, atau hapus akun. Riwayat absensi tetap disimpan jika akun dihapus.</p>
+                                    <p>Edit data akun, reset sandi, reset perangkat login, atau hapus akun. Riwayat absensi tetap disimpan jika akun dihapus.</p>
                                 </div>
                                 <button id="btnAdminUsersRefresh" class="btn-secondary" type="button">Muat Ulang</button>
                             </div>
@@ -1838,6 +1838,7 @@ if (btnBukaKamera) {
                                     </select>
                                 </label>
                             </div>
+                            <p id="adminUsersMessage" class="message" role="status"></p>
                             <div id="adminUsers">Memuat akun user...</div>
                         </section>
                     </section>
@@ -2460,6 +2461,43 @@ if (btnBukaKamera) {
 
         if (adminUsers && adminMain) {
             adminMain.addEventListener("click", async (event) => {
+                const resetDeviceButton = event.target.closest("[data-reset-device]");
+                if (resetDeviceButton) {
+                    const nim = resetDeviceButton.dataset.resetDevice;
+                    if (!window.confirm(
+                        `Reset perangkat akun NIM ${nim}? Sesi akun akan berakhir dan user harus login dari perangkat yang akan digunakan.`
+                    )) {
+                        return;
+                    }
+
+                    const message = adminMain.querySelector("#adminUsersMessage");
+                    message.classList.remove("error", "success");
+                    message.textContent = "Mereset perangkat akun...";
+                    resetDeviceButton.disabled = true;
+                    try {
+                        const result = await apiRequest("reset_user_device", { nim: nim });
+                        if (!result || !result.status) {
+                            throw new Error(
+                                result && result.message
+                                    ? result.message
+                                    : "Reset perangkat gagal."
+                            );
+                        }
+                        message.textContent = result.message;
+                        message.classList.add("success");
+                        await this.loadAdminUsers();
+                        await this.loadAdminDailyAttendance();
+                    } catch (error) {
+                        message.textContent = this.getAdminApiErrorMessage(
+                            error,
+                            "Reset perangkat gagal."
+                        );
+                        message.classList.add("error");
+                        resetDeviceButton.disabled = false;
+                    }
+                    return;
+                }
+
                 const editButton = event.target.closest("[data-edit-user]");
                 if (editButton) {
                     const row = editButton.closest("[data-user-nim]");
@@ -2816,7 +2854,8 @@ if (btnBukaKamera) {
                     matchesSearch(record)
                 ),
                 undefined,
-                data.isWorkday
+                data.isWorkday,
+                true
             );
         }
         if (homeTable && homeStatusFilter) {
@@ -2841,7 +2880,7 @@ if (btnBukaKamera) {
         this.renderAdminHomeStats();
     },
 
-    renderAdminAttendanceTable: function (container, records, limit, canCorrect) {
+    renderAdminAttendanceTable: function (container, records, limit, canCorrect, showDevice) {
         if (!container) return;
         if (!records.length) {
             container.innerHTML =
@@ -2856,6 +2895,9 @@ if (btnBukaKamera) {
                 <td>${this.escape(record.nim)}</td>
                 <td>${this.escape(record.nama)}</td>
                 <td>${this.escape(record.divisi || "-")}</td>
+                ${showDevice
+                    ? `<td>${this.escape(record.deviceLabel || "Belum terikat")}</td>`
+                    : ""}
                 <td>${this.escape(record.jamMasuk || "-")}</td>
                 <td>${this.escape(record.jamPulang || "-")}</td>
                 <td>
@@ -2889,6 +2931,7 @@ if (btnBukaKamera) {
                             <th>NIM</th>
                             <th>Nama</th>
                             <th>Divisi</th>
+                            ${showDevice ? "<th>Perangkat Login</th>" : ""}
                             <th>Masuk</th>
                             <th>Pulang</th>
                             <th>Status</th>
@@ -3486,10 +3529,18 @@ if (btnBukaKamera) {
                     <td>${this.escape(user.nama)}</td>
                     <td>${this.escape(user.divisi || "-")}</td>
                     <td><span class="admin-user-role${isAdmin ? " is-admin" : ""}">${isAdmin ? "Admin" : "User"}</span></td>
+                    <td class="admin-user-device-label">${isAdmin
+                        ? "Tidak dibatasi"
+                        : this.escape(user.deviceLabel || "Belum terikat")
+                    }</td>
                     <td>${isAdmin
                         ? '<span class="admin-user-readonly">Tidak dapat dikelola</span>'
-                        : `<button class="btn-secondary admin-user-edit" type="button"
-                            data-edit-user="${this.escape(user.nim)}">Edit</button>`
+                        : `<div class="admin-user-actions">
+                            <button class="btn-secondary admin-user-edit" type="button"
+                                data-edit-user="${this.escape(user.nim)}">Edit</button>
+                            <button class="btn-secondary admin-user-reset-device" type="button"
+                                data-reset-device="${this.escape(user.nim)}">Reset perangkat</button>
+                        </div>`
                     }</td>
                 </tr>
             `;
@@ -3505,6 +3556,7 @@ if (btnBukaKamera) {
                             <th>Nama</th>
                             <th>Divisi</th>
                             <th>Role</th>
+                            <th>Perangkat Login</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>

@@ -14,6 +14,7 @@ const QR_SLOT_MS = 12 * 60 * 60 * 1000;
 const PAGE_SIZE = 1000;
 const MAX_LEAVE_EVIDENCE_BYTES = 3 * 1024 * 1024;
 const LEAVE_EVIDENCE_BUCKET = "leave-evidence";
+const DEVICE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const USER_COLUMNS = [
     "nim",
     "nama",
@@ -23,13 +24,80 @@ const USER_COLUMNS = [
     "tanggal_daftar",
     "role",
     "must_change_password",
-    "session_version"
+    "session_version",
+    "device_id",
+    "device_label"
 ].join(",");
 
 function apiError(message, statusCode = 400) {
     const error = new Error(message);
     error.statusCode = statusCode;
     return error;
+}
+
+function getDeviceIdentity(body) {
+    const deviceId = String(body.deviceId || "").trim();
+    if (!DEVICE_ID_PATTERN.test(deviceId)) {
+        throw apiError("Identitas perangkat tidak valid. Muat ulang halaman lalu coba lagi.");
+    }
+
+    const deviceLabel = String(body.deviceLabel || "")
+        .replace(/[\u0000-\u001f\u007f]/g, " ")
+        .trim()
+        .slice(0, 80) || "Browser tidak diketahui";
+    return { deviceId, deviceLabel };
+}
+
+async function bindUserDevice(account, device) {
+    let current = account;
+    for (let attempt = 0; attempt < 3 && !current.device_id; attempt += 1) {
+        const sessionVersion = Number(current.session_version || 0);
+        const updated = await updateRows("users", {
+            nim: "eq." + account.nim,
+            role: "eq.user",
+            device_id: "is.null",
+            session_version: "eq." + sessionVersion
+        }, {
+            device_id: device.deviceId,
+            device_label: device.deviceLabel,
+            session_version: sessionVersion + 1,
+            updated_at: new Date().toISOString()
+        });
+        if (updated.length) {
+            current = updated[0];
+            break;
+        }
+
+        const latest = await selectRows("users", {
+            select: USER_COLUMNS,
+            nim: "eq." + account.nim,
+            limit: "1"
+        });
+        current = latest[0];
+        if (!current) {
+            throw apiError("Akun user tidak ditemukan.", 404);
+        }
+        if (current.role !== "user") {
+            throw apiError("Akun berubah. Silakan login kembali.", 401);
+        }
+        if (current.device_id && current.device_id !== device.deviceId) {
+            throw apiError(
+                "Akun ini sudah terikat ke perangkat lain. Hubungi admin untuk reset perangkat.",
+                403
+            );
+        }
+    }
+
+    if (!current.device_id) {
+        throw apiError("Perangkat akun sedang diperbarui. Coba login kembali.", 409);
+    }
+    if (current.device_id !== device.deviceId) {
+        throw apiError(
+            "Akun ini sudah terikat ke perangkat lain. Hubungi admin untuk reset perangkat.",
+            403
+        );
+    }
+    return current;
 }
 
 function requiredEnv(name) {
@@ -213,11 +281,12 @@ async function verifyPassword(password, storedHash) {
     return Boolean(stored) && constantTimeTextEqual(password, stored);
 }
 
-function createSession(user) {
+function createSession(user, deviceId = "") {
     const payload = Buffer.from(JSON.stringify({
         nim: user.nim,
         nama: user.nama,
         role: user.role,
+        deviceId,
         mustChangePassword: Boolean(user.mustChangePassword),
         sessionVersion: Number(user.sessionVersion || 0),
         exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS
@@ -269,7 +338,7 @@ async function requireSession(body) {
     }
 
     const rows = await selectRows("users", {
-        select: "nim,session_version,role",
+        select: "nim,session_version,role,device_id",
         nim: "eq." + session.nim,
         limit: "1"
     });
@@ -280,6 +349,20 @@ async function requireSession(body) {
         Number(rows[0].session_version || 0) !== Number(session.sessionVersion || 0)
     ) {
         throw apiError("Sesi akun berubah. Silakan login kembali.", 401);
+    }
+    if (session.role === "user") {
+        if (!session.deviceId) {
+            throw apiError("Sesi lama berakhir. Silakan login kembali.", 401);
+        }
+        if (
+            !constantTimeTextEqual(session.deviceId, body.deviceId || "") ||
+            !constantTimeTextEqual(session.deviceId, rows[0].device_id || "")
+        ) {
+            throw apiError(
+                "Perangkat ini tidak terdaftar untuk akun. Hubungi admin untuk reset perangkat.",
+                403
+            );
+        }
     }
     return session;
 }
@@ -367,12 +450,19 @@ async function login(body) {
         nim: "eq." + nim,
         limit: "1"
     });
-    const account = rows[0];
+    let account = rows[0];
     if (!account || !(await verifyPassword(password, account.password_hash))) {
         throw apiError("NIM atau password salah.", 401);
     }
     if (!["user", "admin"].includes(account.role)) {
         throw apiError("NIM atau password salah.", 401);
+    }
+
+    let deviceId = "";
+    if (account.role === "user") {
+        const device = getDeviceIdentity(body);
+        account = await bindUserDevice(account, device);
+        deviceId = device.deviceId;
     }
 
     if (!String(account.password_hash).startsWith("scrypt$")) {
@@ -394,12 +484,13 @@ async function login(body) {
         status: true,
         message: "Login berhasil.",
         user,
-        sessionToken: createSession(user),
+        sessionToken: createSession(user, deviceId),
         mustChangePassword: user.mustChangePassword
     };
 }
 
 async function register(body) {
+    const device = getDeviceIdentity(body);
     const nim = String(body.nim || "").trim();
     const nama = String(body.nama || "").trim();
     const password = String(body.password || "");
@@ -420,7 +511,9 @@ async function register(body) {
             tanggal_daftar: formatWibDateTime(new Date()),
             role: "user",
             must_change_password: false,
-            session_version: 0
+            session_version: 0,
+            device_id: device.deviceId,
+            device_label: device.deviceLabel
         });
     } catch (error) {
         if (error.databaseCode === "23505") {
@@ -434,7 +527,7 @@ async function register(body) {
 async function listUsers(body) {
     await requireAdmin(body);
     const rows = await selectAllRows("users", {
-        select: "nim,nama,email,divisi,tanggal_daftar,role",
+        select: "nim,nama,email,divisi,tanggal_daftar,role,device_label",
         role: "in.(user,admin)",
         order: "tanggal_daftar.desc"
     });
@@ -447,7 +540,8 @@ async function listUsers(body) {
             divisi: row.divisi || "",
             tanggalDaftar: row.tanggal_daftar || "",
             password: "****",
-            role: row.role
+            role: row.role,
+            deviceLabel: row.device_label || ""
         }))
     };
 }
@@ -565,6 +659,43 @@ async function resetPassword(body) {
     };
 }
 
+async function resetUserDevice(body) {
+    await requireAdmin(body);
+    const nim = String(body.nim || "").trim();
+    if (!nim || nim === requiredEnv("ADMIN_NIM")) {
+        throw apiError("Akun yang dipilih tidak valid.");
+    }
+
+    const accounts = await selectRows("users", {
+        select: "session_version",
+        nim: "eq." + nim,
+        role: "eq.user",
+        limit: "1"
+    });
+    const account = accounts[0];
+    if (!account) {
+        throw apiError("Akun user tidak ditemukan.", 404);
+    }
+
+    const updated = await updateRows("users", {
+        nim: "eq." + nim,
+        role: "eq.user",
+        session_version: "eq." + Number(account.session_version || 0)
+    }, {
+        device_id: null,
+        device_label: null,
+        session_version: Number(account.session_version || 0) + 1,
+        updated_at: new Date().toISOString()
+    });
+    if (!updated.length) {
+        throw apiError("Data akun berubah. Muat ulang daftar lalu coba lagi.", 409);
+    }
+    return {
+        status: true,
+        message: "Perangkat berhasil direset. User dapat login dari perangkat yang akan digunakan."
+    };
+}
+
 async function changePassword(body) {
     const session = await requireSession(body);
     if (session.role !== "user" || !session.mustChangePassword) {
@@ -603,7 +734,7 @@ async function changePassword(body) {
         status: true,
         message: "Sandi berhasil diganti.",
         user,
-        sessionToken: createSession(user)
+        sessionToken: createSession(user, session.deviceId)
     };
 }
 
@@ -1016,7 +1147,7 @@ async function getDailyAttendanceSummary(body) {
     const isWorkday = weekday >= 1 && weekday <= 5;
     const [users, attendance, corrections] = await Promise.all([
         selectAllRows("users", {
-            select: "nim,nama,divisi,tanggal_daftar",
+            select: "nim,nama,divisi,tanggal_daftar,device_label",
             role: "eq.user",
             order: "nama.asc"
         }),
@@ -1058,6 +1189,7 @@ async function getDailyAttendanceSummary(body) {
             nim: user.nim,
             nama: user.nama,
             divisi: user.divisi || "",
+            deviceLabel: user.device_label || "",
             tanggal: date,
             jamMasuk: attendanceRow && attendanceRow.jam_masuk || "",
             jamPulang: attendanceRow && attendanceRow.jam_pulang || "",
@@ -1201,6 +1333,8 @@ async function route(body) {
             return deleteUser(body);
         case "reset_password":
             return resetPassword(body);
+        case "reset_user_device":
+            return resetUserDevice(body);
         case "change_password":
             return changePassword(body);
         case "qr_current":
