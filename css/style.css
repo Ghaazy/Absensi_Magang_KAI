@@ -2357,17 +2357,12 @@ td {
     text-decoration: none;
 }
 
-.user-brand-mark {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    background: #f36b21;
-    border-radius: 9px;
-    color: #fff;
-    font-size: 0.72rem;
-    font-weight: 800;
+.user-sidebar-brand img {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 50%;
+    object-fit: cover;
 }
 
 .user-sidebar-brand span {

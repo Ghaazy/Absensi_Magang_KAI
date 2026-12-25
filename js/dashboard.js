@@ -567,7 +567,7 @@ const Dashboard = {
             <div class="user-layout">
                 <aside class="user-sidebar">
                     <a class="user-sidebar-brand" href="#" aria-label="Absensi Magang KAI">
-                        <span class="user-brand-mark" aria-hidden="true">KAI</span>
+                        <img src="assets/kai-logo.jpeg" alt="">
                         <span><strong>Absensi Magang</strong><small>PT Kereta Api Indonesia</small></span>
                     </a>
                     <nav class="user-navigation" aria-label="Navigasi pengguna">
