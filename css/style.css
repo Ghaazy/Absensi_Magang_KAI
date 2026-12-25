@@ -1816,7 +1816,7 @@ button {
 
 @media (max-width: 760px) {
     .admin-layout {
-        grid-template-columns: 68px minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .admin-home-grid {
@@ -1828,42 +1828,90 @@ button {
     }
 
     .admin-sidebar-brand {
-        justify-content: center;
-        padding: 14px 8px;
+        justify-content: flex-start;
+        max-width: calc(100% - 104px);
+        min-height: 44px;
+        padding: 4px 8px;
+        border-bottom: 0;
     }
 
-    .admin-sidebar-brand span,
-    .admin-navigation button span,
-    .btn-logout.admin-logout span {
-        display: none;
+    .admin-sidebar {
+        position: sticky;
+        top: 86px;
+        z-index: 18;
+        height: auto;
+        min-height: 0;
+        padding: 8px 12px 10px;
     }
 
     .admin-navigation {
-        padding: 16px 8px;
+        display: flex;
+        gap: 5px;
+        overflow-x: auto;
+        padding: 4px 0;
+        -webkit-overflow-scrolling: touch;
     }
 
     .admin-navigation button {
-        justify-content: center;
-        padding: 12px 8px;
+        flex: 0 0 auto;
+        width: auto;
+        min-height: 44px;
+        padding: 9px 11px;
+        white-space: nowrap;
     }
 
     .admin-sidebar-footer {
-        padding: 12px 8px;
+        position: absolute;
+        top: 8px;
+        right: 12px;
+        width: auto;
+        margin: 0;
+        padding: 0;
     }
 
     .btn-logout.admin-logout {
-        justify-content: center;
-        padding: 11px 8px;
+        width: auto;
+        min-height: 40px;
+        padding: 9px 10px;
     }
 
     .admin-main {
-        padding: 22px 16px;
+        padding: 20px 16px;
     }
 }
 
 @media (max-width: 480px) {
-    .admin-layout {
-        grid-template-columns: 58px minmax(0, 1fr);
+    .admin-dashboard-page .dashboard-header {
+        height: 72px;
+        padding: 12px 14px;
+    }
+
+    .admin-dashboard-page .dashboard-header h2 {
+        font-size: 1.1rem;
+    }
+
+    .admin-sidebar {
+        top: 72px;
+        padding: 7px 10px 9px;
+    }
+
+    .admin-sidebar-brand {
+        max-width: calc(100% - 96px);
+    }
+
+    .admin-sidebar-brand span {
+        font-size: 0.9rem;
+    }
+
+    .admin-sidebar-footer {
+        top: 7px;
+        right: 10px;
+    }
+
+    .btn-logout.admin-logout {
+        min-height: 38px;
+        padding: 8px;
+        font-size: 0.75rem;
     }
 
     .admin-home-toolbar {
@@ -1903,7 +1951,7 @@ button {
     }
 
     .admin-main {
-        padding: 16px 10px;
+        padding: 16px 12px 24px;
     }
 
     .admin-main .admin-user-management {
@@ -1911,7 +1959,7 @@ button {
     }
 
     .admin-page-heading h2 {
-        font-size: 1.25rem;
+        font-size: 1.15rem;
     }
 
     .admin-page-heading p {
@@ -1930,6 +1978,10 @@ button {
 @media (max-width: 360px) {
     .admin-home-stats {
         grid-template-columns: 1fr;
+    }
+
+    .admin-sidebar-brand span {
+        display: none;
     }
 
     .admin-show-qr {
@@ -2712,11 +2764,12 @@ td {
 
 @media (max-width: 760px) {
     .user-layout {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .user-sidebar {
         position: relative;
+        min-width: 0;
         height: auto;
         min-height: 0;
         padding: 10px 12px;
@@ -2729,6 +2782,7 @@ td {
 
     .user-navigation {
         display: flex;
+        min-width: 0;
         gap: 5px;
         overflow-x: auto;
     }
@@ -2736,8 +2790,13 @@ td {
     .user-navigation button {
         flex: 0 0 auto;
         width: auto;
-        min-height: 38px;
-        padding: 8px 10px;
+        min-height: 44px;
+        padding: 9px 11px;
+        white-space: nowrap;
+    }
+
+    .user-navigation {
+        -webkit-overflow-scrolling: touch;
     }
 
     .user-sidebar-footer {
@@ -2749,8 +2808,8 @@ td {
 
     .btn-logout.user-logout {
         width: auto;
-        min-height: 34px;
-        padding: 7px 9px;
+        min-height: 40px;
+        padding: 9px;
     }
 
     .btn-logout.user-logout span {
@@ -2762,11 +2821,24 @@ td {
     }
 
     .user-main {
-        padding-top: 16px;
+        padding: 14px 14px 24px;
     }
 }
 
 @media (max-width: 480px) {
+    .user-sidebar {
+        padding: 9px 10px;
+    }
+
+    .user-sidebar-brand {
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+
+    .user-sidebar-brand strong {
+        font-size: 0.78rem;
+    }
+
     .user-main .user-clock-card {
         padding: 13px 15px;
     }
@@ -2777,6 +2849,11 @@ td {
 
     .user-main .attendance-buttons {
         grid-template-columns: 1fr;
+    }
+
+    .user-main {
+        padding-right: 12px;
+        padding-left: 12px;
     }
 }
 
