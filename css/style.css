@@ -1800,6 +1800,33 @@ button {
         grid-template-columns: 1fr;
     }
 
+    .admin-home-tools {
+        flex-direction: column;
+        align-items: stretch;
+        width: 100%;
+    }
+
+    .admin-global-search {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .admin-show-qr {
+        width: 100%;
+    }
+
+    .admin-home-card-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+    }
+
+    .admin-home-card-actions > * {
+        width: 100%;
+        min-width: 0;
+        white-space: normal;
+    }
+
     .admin-user-filters {
         grid-template-columns: 1fr;
     }
