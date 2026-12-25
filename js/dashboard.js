@@ -405,6 +405,7 @@ const Dashboard = {
             document.getElementById("welcomeText");
 
         if (welcomeText) {
+            welcomeText.hidden = user.role === "admin";
             welcomeText.textContent =
                 user.role === "admin"
                     ? "Halo Admin Magang KAI"
