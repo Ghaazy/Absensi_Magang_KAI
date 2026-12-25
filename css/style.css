@@ -515,14 +515,6 @@ button {
     text-transform: capitalize;
 }
 
-.user-clock-user {
-    margin-top: 3px;
-    color: #d3dfeb;
-    font-size: 0.7rem;
-    text-align: right;
-}
-
-
 .admin-qr-controls {
 
     display: grid;
@@ -2237,10 +2229,6 @@ td {
     }
 
     .user-clock-date {
-        text-align: left;
-    }
-
-    .user-clock-user {
         text-align: left;
     }
 

@@ -600,12 +600,7 @@ const Dashboard = {
                             <p class="user-clock-label">Waktu saat ini (WIB)</p>
                             <time id="userClockTime" class="user-clock-time"></time>
                         </div>
-                        <div class="user-clock-date-wrap">
-                            <p id="userClockDate" class="user-clock-date"></p>
-                            <p class="user-clock-user">
-                                ${this.escape(user.nama)} · NIM ${this.escape(user.nim)} · ${this.escape(user.divisi || "-")}
-                            </p>
-                        </div>
+                        <p id="userClockDate" class="user-clock-date"></p>
                     </section>
 
                     <section class="user-view-panel" data-user-panel="home">
