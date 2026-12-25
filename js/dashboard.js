@@ -2865,9 +2865,7 @@ if (btnBukaKamera) {
                     ${canCorrect && record.correctionReason
                         ? `<small class="attendance-correction-note">
                             Alasan: ${this.escape(record.correctionReason)}
-                            ${record.correctedBy
-                                ? `<span>Dikoreksi admin ${this.escape(record.correctedBy)}</span>`
-                                : ""}
+                            <span>Dikoreksi oleh admin</span>
                         </small>`
                         : ""}
                     ${canCorrect && ["Hadir", "Izin", "Sakit", "Alpha"].includes(record.status)

@@ -1025,7 +1025,7 @@ async function getDailyAttendanceSummary(body) {
             tanggal: "eq." + date
         }),
         selectAllRows("attendance_status_corrections", {
-            select: "id,nim,status_sesudah,alasan,admin_nim,created_at",
+            select: "id,nim,status_sesudah,alasan,created_at",
             tanggal: "eq." + date,
             order: "created_at.desc,id.desc"
         })
@@ -1062,8 +1062,7 @@ async function getDailyAttendanceSummary(body) {
             jamMasuk: attendanceRow && attendanceRow.jam_masuk || "",
             jamPulang: attendanceRow && attendanceRow.jam_pulang || "",
             status,
-            correctionReason: currentCorrection && currentCorrection.alasan || "",
-            correctedBy: currentCorrection && currentCorrection.admin_nim || ""
+            correctionReason: currentCorrection && currentCorrection.alasan || ""
         };
     });
 
